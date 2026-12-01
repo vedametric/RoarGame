@@ -76,6 +76,7 @@
     { id: 'cups',  emoji: '🥤', name: 'WHICH CUP?',  note: 'follow the mouse',    kind: 'mini' },
     { id: 'colour', emoji: '🖍️', name: 'COLOURING',  note: 'tap to colour it in', kind: 'mini' },
     { id: 'draw',  emoji: '🎨', name: 'DRAWING',     note: 'a page and a finger', kind: 'mini' },
+    { id: 'cross', emoji: '✏️', name: 'CROSSWORD',   note: 'picture clues',       kind: 'mini' },
     { id: 'ws',    emoji: '🔤', name: 'WORD SEARCH', note: 'find the hidden words', kind: 'mini' },
     { id: 'slice', emoji: '🍉', name: 'SLICE IT!',   note: 'swipe the fruit',      kind: 'mini' },
     { id: 'animal', emoji: '🐐', name: 'ANIMAL WORLD', note: 'roam · eat · poop',    kind: 'mini' },
@@ -135,6 +136,7 @@
     animal:  function () { RoarAudio.resume(); stopEverything(); show('screen-animal-pick'); },
     make:    function () { RoarAudio.resume(); startMake(); },
     bubble:  function () { RoarAudio.resume(); startBubble(); },
+    cross:   function () { RoarAudio.resume(); startCross(); },
     goods:   function () { RoarAudio.resume(); startGoods(); }
     // Retired with its tile (see MINIS). Nothing launches the smack game, so
     // nothing can reach it. To bring it back, put this line back:
@@ -209,7 +211,8 @@
                   'screen-tree': 1, 'screen-copy': 1, 'screen-odd': 1,
                   'screen-cups': 1, 'screen-colour': 1, 'screen-draw': 1,
                   'screen-ws': 1, 'screen-slice': 1, 'screen-animal': 1, 'screen-smack': 1,
-                  'screen-make': 1, 'screen-bubble': 1 };
+                  'screen-make': 1, 'screen-bubble': 1,
+                  'screen-cross': 1 };
 
   // Anything that is running gets torn down before a new screen appears, so a
   // stray tap can never leave two game loops fighting over the same canvas.
@@ -238,6 +241,7 @@
     try { if (AnimalSim.running) AnimalSim.stop(); } catch (e) {}
     try { if (MakeGame.running) MakeGame.stop(); } catch (e) {}
     try { if (BubbleGame.running) BubbleGame.stop(); } catch (e) {}
+    try { if (CrossGame.running) CrossGame.stop(); } catch (e) {}
     try { if (SmackGame.running) SmackGame.stop(); } catch (e) {}
     clearTimeout(countdownTimer);
     pendingStart = null;
@@ -288,7 +292,7 @@
       [GrabGame, RoarGame, BalloonGame, CountGame, SnakeGame, DuelGame, RunGame,
        PairsGame, CatchGame, BounceGame, TreeGame, CopyGame, OddGame,
        CupsGame, ColourGame, DrawGame, WordSearch, SliceGame, AnimalSim, SmackGame,
-       BubbleGame].forEach(function (g) {
+       BubbleGame, CrossGame].forEach(function (g) {
         if (!g || !g.running || !g.setPaused || g.paused) return;
         try { g.setPaused(true); held.push(g); } catch (e) {}
       });
@@ -1508,6 +1512,22 @@
   }
   on('ca-again', function () { Confetti.stop(); CatchGame.again(); });
   miniLeave('screen-catch', { emoji: '🧺', title: 'Stop catching?', stay: 'KEEP CATCHING' });
+
+  function startCross() {
+    stopEverything();
+    show('screen-cross');
+    keepAwake();
+    RoarAudio.releaseMic();
+    CrossGame.start({
+      els: { grid: $('cx-grid'), clues: $('cx-clues'), keys: $('cx-keys'), ask: $('cx-ask'),
+             score: $('cx-score'), note: $('cx-note'), over: $('cx-over'),
+             overScore: $('cx-over-score'), overSub: $('cx-over-sub') }
+    });
+  }
+  on('cx-next', function () { CrossGame.next(); });
+  on('cx-hear', function () { CrossGame.hear(); });
+  on('cx-hint', function () { CrossGame.hint(); });
+  miniLeave('screen-cross', { emoji: '✏️', title: 'Stop the crossword?', stay: 'KEEP GOING' });
 
   function startBubble() {
     stopEverything();
