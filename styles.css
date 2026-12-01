@@ -2638,3 +2638,14 @@ body.has-topbar .screen--flat { padding-top: 0; }
 }
 .cx-key:active { transform: translateY(3px); box-shadow: none; }
 .cx-key--del { grid-column: span 1; background: rgba(255,122,26,.35); }
+
+
+/* ── EASY · MEDIUM · HARD · STREAK (levels.js) ── */
+.lv-modes { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; flex: 0 0 auto; }
+.lv-mode {
+  appearance: none; font-family: inherit; cursor: pointer;
+  padding: 5px 10px; border-radius: 999px;
+  border: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+  color: rgba(255,255,255,.75); font-size: 12px; font-weight: 900;
+}
+.lv-mode.is-on { border-color: #ffd24c; background: rgba(255,210,76,.18); color: #fff; }

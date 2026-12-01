@@ -106,6 +106,8 @@
       this.pool = allWords();
       this.done = parseInt(saved(SAVED, '0'), 10) || 0;
       this.round = 0;
+      this.mode = global.Levels.get('ws');
+      global.Levels.mount(this.el.modes, 'ws', function (m) { self.mode = m; self.round = 0; self._next(); });
       this.paused = false;
       this.running = true;
       this.sel = null;
@@ -147,7 +149,9 @@
 
     _next: function () {
       this.round++;
-      var st = stage(this.round);
+      // a fixed size, or the streak that grows a little every puzzle
+      var at = { easy: 1, medium: 5, hard: 11 }[this.mode];
+      var st = stage(at == null ? this.round : at);
       this.puzzle = build(st, this.pool);
       this.over = false;
       this.celebrated = false;
@@ -328,7 +332,8 @@
     _render: function () {
       var e = this.el, found = this.puzzle.words.filter(function (w) { return w.found; }).length;
       if (e.score) e.score.textContent = found + ' / ' + this.puzzle.words.length;
-      if (e.note) e.note.textContent = 'puzzle ' + this.round + ' · ' + this.puzzle.n + '×' + this.puzzle.n;
+      if (e.note) e.note.textContent = (this.mode === 'streak' ? 'puzzle ' + this.round : global.Levels.name(this.mode)) +
+        ' · ' + this.puzzle.n + '×' + this.puzzle.n;
       if (e.best) e.best.textContent = '★ ' + this.done;
       if (e.over) {
         var show = this.over && this.celebrated;
