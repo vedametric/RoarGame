@@ -260,6 +260,26 @@
     </div>
   </section>
 
+  <!-- ═════════════════════ BUBBLE POP ═════════════════════ -->
+  <section class="screen" id="screen-bubble">
+    <div class="mg-head">
+      <div class="mg-score" id="bu-stars">⭐ 0 / 10</div>
+      <div class="mg-best" id="bu-best">★ —</div>
+    </div>
+    <h2 class="heading heading--sm bu-ask" id="bu-ask">Pop the dog 🐶</h2>
+    <canvas id="bubble-canvas"></canvas>
+    <p class="mg-hint">tap the bubbles 🫧</p>
+    <div class="mg-over" id="bu-over" hidden>
+      <div class="mg-over-card">
+        <div class="mg-over-emoji">🫧</div>
+        <h2 class="heading heading--sm">You got all 10 stars!</h2>
+        <div class="mg-over-score" id="bu-over-score">0</div>
+        <p class="mg-over-best" id="bu-over-best">best ★ 0</p>
+        <button class="btn btn--go" id="bu-again" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ═════════════════════ BOUNCE ═════════════════════ -->
   <section class="screen" id="screen-bounce">
     <div class="mg-head">
@@ -1138,6 +1158,7 @@
 <script src="game-slice.js?v=dev"></script>
 <script src="vendor/three.min.js"></script>
 <script src="game-make.js?v=dev"></script>
+<script src="game-bubble.js?v=dev"></script>
 <script src="colorgoods-pages.js?v=dev"></script>
 <script src="colorgoods.js?v=dev"></script>
 <script src="game-animal.js?v=dev"></script>

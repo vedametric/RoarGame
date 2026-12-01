@@ -270,7 +270,7 @@ body.has-topbar .screen--flat { padding-top: 0; }
 }
 #pairs-canvas, #catch-canvas, #bounce-canvas,
 #copy-canvas, #odd-canvas, #cups-canvas,
-#colour-canvas, #draw-canvas, #ws-canvas, #slice-canvas, #smack-canvas, #make-canvas {
+#colour-canvas, #draw-canvas, #ws-canvas, #slice-canvas, #smack-canvas, #make-canvas, #bubble-canvas {
   flex: 1 1 auto; width: 100%; max-width: 460px; min-height: 0;
   border-radius: 18px; touch-action: none;
   border: 3px solid rgba(255,255,255,.14);
@@ -278,6 +278,8 @@ body.has-topbar .screen--flat { padding-top: 0; }
 }
 #pairs-canvas  { background: #1a0f38; }
 #catch-canvas  { background: #1b3a6b; }
+#bubble-canvas { background: #0d3b6b; }
+.bu-ask { margin: 0; color: #ffd24c; }
 #bounce-canvas { background: #150b30; }
 #copy-canvas   { background: #120a2c; }
 #odd-canvas    { background: #101b3a; }
