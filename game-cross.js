@@ -274,6 +274,8 @@
       this.el = cfg.els;
       this.done = parseInt(saved(SAVED, '0'), 10) || 0;
       this.upper = saved(CASE, '0') === '1';
+      this.mode = global.Levels.get('cross');
+      global.Levels.mount(this.el.modes, 'cross', function (m) { self.mode = m; self._next(); });
       this.running = true;
       this.paused = false;
       this._keyboard();
@@ -304,7 +306,9 @@
     },
 
     _next: function () {
-      this.p = build(this.done);
+      // a fixed size, or the streak that grows with every puzzle finished
+      var lv = { easy: 0, medium: 3, hard: 10 }[this.mode];
+      this.p = build(lv == null ? this.done : lv);
       this.fill = {};
       this.solved = {};
       this.hints = 0;
@@ -437,14 +441,13 @@
 
     _win: function () {
       var self = this;
-      this.done++;
-      save(SAVED, String(this.done));
+      if (this.mode === 'streak') { this.done++; save(SAVED, String(this.done)); }
       this.sel = -1;
       this._paint();
       global.RoarAudio.sfx('spellwin');
       try { global.Confetti.start(PAINT); } catch (e) {}
       this._t = setTimeout(function () {
-        self.el.overScore.textContent = self.done;
+        self.el.overScore.textContent = self.mode === 'streak' ? self.done : '🎉';
         self.el.overSub.textContent = self.hints ? 'with ' + self.hints + ' 💡' : 'and no 💡 at all!';
         self.el.over.hidden = false;
         self._render();
@@ -556,7 +559,9 @@
     _render: function () {
       var n = Object.keys(this.solved || {}).length;
       this.el.score.textContent = n + ' / ' + this.p.words.length;
-      this.el.note.textContent = 'puzzle ' + (this.done + (this.el.over.hidden ? 1 : 0));
+      this.el.note.textContent = this.mode === 'streak'
+        ? 'puzzle ' + (this.done + (this.el.over.hidden ? 1 : 0))
+        : global.Levels.name(this.mode);
     },
 
     _keyboard: function () {

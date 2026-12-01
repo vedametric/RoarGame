@@ -1198,7 +1198,7 @@
         pad: $('sp-pad'), win: $('sp-win'), winWord: $('sp-win-word'),
         winStars: $('sp-win-stars'), winPraise: $('sp-win-praise'),
         build: $('sp-build'), stickers: $('sp-stickers'), winBuild: $('sp-win-build'),
-        layout: $('sp-layout'), case: $('sp-case'),
+        layout: $('sp-layout'), case: $('sp-case'), modes: $('sp-modes'),
         launchWrap: $('launch'), launchCanvas: $('launch-canvas'),
         launchWord: $('launch-word')
       },
@@ -1519,7 +1519,7 @@
     keepAwake();
     RoarAudio.releaseMic();
     CrossGame.start({
-      els: { grid: $('cx-grid'), clues: $('cx-clues'), keys: $('cx-keys'), ask: $('cx-ask'),
+      els: { modes: $('cx-modes'), grid: $('cx-grid'), clues: $('cx-clues'), keys: $('cx-keys'), ask: $('cx-ask'),
              score: $('cx-score'), note: $('cx-note'), over: $('cx-over'),
              overScore: $('cx-over-score'), overSub: $('cx-over-sub'), caseBtn: $('cx-case') }
     });
@@ -1703,7 +1703,7 @@
     $('ws-over').hidden = true;
     WordSearch.start({
       canvas: $('ws-canvas'),
-      els: { score: $('ws-score'), note: $('ws-note'), best: $('ws-best'),
+      els: { modes: $('ws-modes'), score: $('ws-score'), note: $('ws-note'), best: $('ws-best'),
              words: $('ws-words'), over: $('ws-over'), overScore: $('ws-over-score') },
       onOver: function (n) { try { Track.event('WordSearch', 'finished', 'puzzle', n); } catch (e) {} }
     });

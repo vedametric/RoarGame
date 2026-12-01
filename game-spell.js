@@ -117,6 +117,9 @@
       this.at = BANDS.map(function () { return 0; });
 
       this.readPrefs();
+      var self = this;
+      this.mode = global.Levels.get('spell');
+      global.Levels.mount(this.el.modes, 'spell', function (m) { self.mode = m; self._next(); });
 
       this._buildKeys();
       this._next();
@@ -139,7 +142,11 @@
     _pick: function () {
       // Work up through the bands as words are finished, and never repeat one
       // until the whole band has been round.
-      var b = Math.min(BANDS.length - 1, this.band);
+      // EASY is three letters, MEDIUM four or five, HARD six and up; STREAK
+      // climbs through them all as she goes.
+      var range = { easy: [0, 0], medium: [1, 2], hard: [3, BANDS.length - 1] }[this.mode];
+      var b = range ? range[0] + ((Math.random() * (range[1] - range[0] + 1)) | 0)
+                    : Math.min(BANDS.length - 1, this.band);
       var q = this.queues[b];
       if (this.at[b] >= q.length) { this.queues[b] = shuffled(BANDS[b]); this.at[b] = 0; q = this.queues[b]; }
       return q[this.at[b]++];
