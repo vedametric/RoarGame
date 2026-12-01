@@ -81,7 +81,7 @@
     { id: 'slice', emoji: '🍉', name: 'SLICE IT!',   note: 'swipe the fruit',      kind: 'mini' },
     { id: 'animal', emoji: '🐐', name: 'ANIMAL WORLD', note: 'roam · eat · poop',    kind: 'mini' },
     { id: 'make',  emoji: '🌱', name: 'MAKE IT GAME', note: 'make the weather',       kind: 'mini' },
-    { id: 'bubble', emoji: '🫧', name: 'BUBBLE POP',  note: 'pop the animal',        kind: 'mini' },
+    { id: 'bubble', emoji: '🫧', name: 'BUBBLE POP',  note: 'find it fast!',         kind: 'mini' },
     { id: 'goods', emoji: '🖌️', name: 'COLORING GOODS', note: 'the colouring app',     kind: 'mini' }
     // Retired, on purpose: NO SMACK GAME. Whatever it taught, a game with a
     // person and a hand in it was the wrong thing to put in front of a small
@@ -1538,7 +1538,8 @@
     $('bu-over').hidden = true;
     BubbleGame.start({
       canvas: $('bubble-canvas'),
-      els: { stars: $('bu-stars'), ask: $('bu-ask'), best: $('bu-best'),
+      els: { stars: $('bu-stars'), round: $('bu-round'), ask: $('bu-ask'), best: $('bu-best'),
+             overTitle: $('bu-over-title'),
              over: $('bu-over'), overScore: $('bu-over-score'), overBest: $('bu-over-best') }
     });
   }
