@@ -80,6 +80,7 @@
     { id: 'slice', emoji: '🍉', name: 'SLICE IT!',   note: 'swipe the fruit',      kind: 'mini' },
     { id: 'animal', emoji: '🐐', name: 'ANIMAL WORLD', note: 'roam · eat · poop',    kind: 'mini' },
     { id: 'make',  emoji: '🌱', name: 'MAKE IT GAME', note: 'make the weather',       kind: 'mini' },
+    { id: 'bubble', emoji: '🫧', name: 'BUBBLE POP',  note: 'pop the animal',        kind: 'mini' },
     { id: 'goods', emoji: '🖌️', name: 'COLORING GOODS', note: 'the colouring app',     kind: 'mini' }
     // Retired, on purpose: NO SMACK GAME. Whatever it taught, a game with a
     // person and a hand in it was the wrong thing to put in front of a small
@@ -133,6 +134,7 @@
     slice:   function () { RoarAudio.resume(); startSlice(); },
     animal:  function () { RoarAudio.resume(); stopEverything(); show('screen-animal-pick'); },
     make:    function () { RoarAudio.resume(); startMake(); },
+    bubble:  function () { RoarAudio.resume(); startBubble(); },
     goods:   function () { RoarAudio.resume(); startGoods(); }
     // Retired with its tile (see MINIS). Nothing launches the smack game, so
     // nothing can reach it. To bring it back, put this line back:
@@ -207,7 +209,7 @@
                   'screen-tree': 1, 'screen-copy': 1, 'screen-odd': 1,
                   'screen-cups': 1, 'screen-colour': 1, 'screen-draw': 1,
                   'screen-ws': 1, 'screen-slice': 1, 'screen-animal': 1, 'screen-smack': 1,
-                  'screen-make': 1 };
+                  'screen-make': 1, 'screen-bubble': 1 };
 
   // Anything that is running gets torn down before a new screen appears, so a
   // stray tap can never leave two game loops fighting over the same canvas.
@@ -235,6 +237,7 @@
     try { if (SliceGame.running) SliceGame.stop(); } catch (e) {}
     try { if (AnimalSim.running) AnimalSim.stop(); } catch (e) {}
     try { if (MakeGame.running) MakeGame.stop(); } catch (e) {}
+    try { if (BubbleGame.running) BubbleGame.stop(); } catch (e) {}
     try { if (SmackGame.running) SmackGame.stop(); } catch (e) {}
     clearTimeout(countdownTimer);
     pendingStart = null;
@@ -284,7 +287,8 @@
          which in Pairs meant a card you turned over kept showing its back. */
       [GrabGame, RoarGame, BalloonGame, CountGame, SnakeGame, DuelGame, RunGame,
        PairsGame, CatchGame, BounceGame, TreeGame, CopyGame, OddGame,
-       CupsGame, ColourGame, DrawGame, WordSearch, SliceGame, AnimalSim, SmackGame].forEach(function (g) {
+       CupsGame, ColourGame, DrawGame, WordSearch, SliceGame, AnimalSim, SmackGame,
+       BubbleGame].forEach(function (g) {
         if (!g || !g.running || !g.setPaused || g.paused) return;
         try { g.setPaused(true); held.push(g); } catch (e) {}
       });
@@ -1504,6 +1508,21 @@
   }
   on('ca-again', function () { Confetti.stop(); CatchGame.again(); });
   miniLeave('screen-catch', { emoji: '🧺', title: 'Stop catching?', stay: 'KEEP CATCHING' });
+
+  function startBubble() {
+    stopEverything();
+    show('screen-bubble');
+    keepAwake();
+    RoarAudio.releaseMic();
+    $('bu-over').hidden = true;
+    BubbleGame.start({
+      canvas: $('bubble-canvas'),
+      els: { stars: $('bu-stars'), ask: $('bu-ask'), best: $('bu-best'),
+             over: $('bu-over'), overScore: $('bu-over-score'), overBest: $('bu-over-best') }
+    });
+  }
+  on('bu-again', function () { Confetti.stop(); BubbleGame.again(); });
+  miniLeave('screen-bubble', { emoji: '🫧', title: 'Stop popping?', stay: 'KEEP POPPING' });
 
   function startBounce() {
     stopEverything();
