@@ -46,6 +46,122 @@
      counts if it touches nothing except where it crosses, so the grid never
      grows accidental two-letter "words". */
 
+  // More easy words, just for the crossword, on top of the SPELLING BEE list.
+  // Short and everyday: a crossword wants lots of three- to five-letter words
+  // so the grids come out different every time.
+  var EXTRA = [
+    ['ape', '🦍', "A big hairy animal, like a gorilla"],
+    ['jar', '🫙', "You keep jam in it"],
+    ['tie', '👔', "Dad wears it round his neck"],
+    ['pod', '🫛', "Peas grow inside it"],
+    ['ski', '🎿', "You slide down the snow on them"],
+    ['nap', '💤', "A little sleep in the day"],
+    ['cry', '😢', "What you do when you are sad"],
+    ['gem', '💎', "A shiny jewel"],
+    ['dad', '👨', "Your father"],
+    ['mum', '👩', "Your mother"],
+    ['boy', '👦', "He is not a girl"],
+    ['kid', '🧒', "Another word for a child"],
+    ['fun', '🎉', "What you have at a party"],
+    ['pop', '🎈', "The noise a balloon makes"],
+    ['yes', '✅', "The opposite of no"],
+    ['one', '1️⃣', "The very first number"],
+    ['two', '2️⃣', "One and one more"],
+    ['six', '6️⃣', "The number after five"],
+    ['ten', '🔟', "The number after nine"],
+    ['art', '🖼️', "Painting and drawing"],
+    ['row', '🚣', "What you do with oars in a boat"],
+    ['sew', '🧵', "You do it with a needle and thread"],
+    ['fog', '🌫️', "A cloud down on the ground"],
+    ['bone', '🦴', "A dog loves to chew one"],
+    ['cone', '🍦', "Ice cream sits on top of it"],
+    ['tail', '🐕', "A dog wags it"],
+    ['wave', '👋', "Say hello with your hand"],
+    ['kiss', '😘', "A little smooch"],
+    ['fire', '🔥', "Hot and orange, it burns"],
+    ['wind', '🌬️', "It blows the leaves about"],
+    ['taxi', '🚕', "A car you pay to ride in"],
+    ['rope', '🪢', "You can tie a knot in it"],
+    ['mask', '🎭', "You wear it to hide your face"],
+    ['game', '🎲', "You play it with dice"],
+    ['golf', '⛳', "Hit the little ball into the hole"],
+    ['bowl', '🥣', "You eat your cereal out of it"],
+    ['dove', '🕊️', "A white bird"],
+    ['salt', '🧂', "You shake it on your chips"],
+    ['meat', '🍖', "Food from an animal"],
+    ['chip', '🍟', "Potato, cut long and fried"],
+    ['taco', '🌮', "A crunchy shell full of food"],
+    ['home', '🏠', "Where you live"],
+    ['love', '❤️', "How you feel about your family"],
+    ['song', '🎵', "You sing it"],
+    ['wolf', '🐺', "It howls at the moon"],
+    ['bull', '🐂', "A big daddy cow"],
+    ['pony', '🐴', "A small horse"],
+    ['lock', '🔒', "A key opens it"],
+    ['card', '🃏', "You play snap with them"],
+    ['film', '🎬', "You watch it at the cinema"],
+    ['wand', '🪄', "A fairy waves it to do magic"],
+    ['yoyo', '🪀', "It goes up and down on a string"],
+    ['rose', '🌹', "A red flower with thorns"],
+    ['palm', '🌴', "A tree on a sunny beach"],
+    ['wink', '😉', "Close one eye quickly"],
+    ['hide', '🙈', "Where are you? I can not see you!"],
+    ['four', '4️⃣', "The number after three"],
+    ['five', '5️⃣', "The number of fingers on one hand"],
+    ['nine', '9️⃣', "The number before ten"],
+    ['snail', '🐌', "Slow, with a shell on its back"],
+    ['camel', '🐫', "It has humps and lives in the desert"],
+    ['llama', '🦙', "A fluffy animal with a long neck"],
+    ['sloth', '🦥', "A very slow animal that hangs in trees"],
+    ['otter', '🦦', "It floats on its back in the river"],
+    ['skunk', '🦨', "Black and white, and very smelly"],
+    ['hippo', '🦛', "A huge animal that loves mud"],
+    ['rhino', '🦏', "A big animal with a horn on its nose"],
+    ['eagle', '🦅', "A big bird with sharp eyes"],
+    ['chick', '🐤', "A baby chicken"],
+    ['truck', '🚚', "A big lorry that carries things"],
+    ['plane', '✈️', "It flies you on holiday"],
+    ['comet', '☄️', "A shooting star with a long tail"],
+    ['earth', '🌍', "The planet we live on"],
+    ['fairy', '🧚', "A tiny person with wings"],
+    ['ghost', '👻', "It says boo!"],
+    ['crown', '👑', "A king wears it on his head"],
+    ['angel', '👼', "It has wings and a halo"],
+    ['robot', '🤖', "A machine that can move and talk"],
+    ['alien', '👽', "A visitor from space"],
+    ['toast', '🍞', "Bread made hot and crunchy"],
+    ['pasta', '🍝', "Long noodles with sauce"],
+    ['donut', '🍩', "A sweet ring with a hole in it"],
+    ['onion', '🧅', "It makes you cry when you cut it"],
+    ['olive', '🫒', "A small green or black fruit"],
+    ['mango', '🥭', "A sweet orange fruit"],
+    ['straw', '🥤', "You suck your drink up it"],
+    ['mouth', '👄', "You eat and talk with it"],
+    ['thumb', '👍', "Your shortest, fattest finger"],
+    ['brain', '🧠', "You think with it"],
+    ['tooth', '🦷', "You brush it twice a day"],
+    ['shirt', '👕', "You button it up"],
+    ['dress', '👗', "A girl can twirl in it"],
+    ['scarf', '🧣', "It keeps your neck warm"],
+    ['glove', '🧤', "It keeps your hand warm"],
+    ['purse', '👛', "You keep your money in it"],
+    ['phone', '📱', "You call Granny on it"],
+    ['watch', '⌚', "It tells the time on your wrist"],
+    ['radio', '📻', "You listen to songs on it"],
+    ['piano', '🎹', "It has black and white keys"],
+    ['daisy', '🌼', "A little white flower"],
+    ['tulip', '🌷', "A spring flower shaped like a cup"],
+    ['shell', '🐚', "You find it on the beach"],
+    ['dance', '💃', "Move to the music"],
+    ['sleep', '🛌', "What you do in bed at night"],
+    ['black', '⚫', "The colour of the night sky"],
+    ['white', '⚪', "The colour of snow"],
+    ['brown', '🟤', "The colour of chocolate"],
+    ['seven', '7️⃣', "The number after six"],
+    ['three', '3️⃣', "The number after two"],
+    ['cactus', '🌵', "A spiky plant in the desert"]
+  ];
+
   function pool(level) {
     var bands = global.SpellWords || [];
     var maxBand = Math.min(level < 2 ? 1 : level < 5 ? 2 : level < 9 ? 3 : 4, bands.length - 1);
@@ -58,6 +174,12 @@
         out.push({ word: word, pic: w[1], clue: w[2] });
       });
     }
+    var maxLen = maxBand + 3;
+    EXTRA.forEach(function (w) {
+      if (w[0].length > maxLen || seen[w[0]]) return;
+      seen[w[0]] = 1;
+      out.push({ word: w[0], pic: w[1], clue: w[2] });
+    });
     return shuffle(out);
   }
 

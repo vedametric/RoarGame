@@ -6,21 +6,38 @@
  * Popping any other bubble is still fun: it pops, the animal floats off, and
  * nothing is lost. No timer, no lives, no way to fail.
  *
- * Ten stars is a round: confetti, and PLAY AGAIN. The best round (fewest
- * taps) is kept.
+ * Ten stars is a round. Each round after that has more things in the
+ * bubbles (animals, then food, things that go, and so on), more bubbles at
+ * once, smaller and faster — so there is always something new to find.
+ * The furthest round reached is kept.
  */
 (function (global) {
   'use strict';
 
   var EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif';
-  var SAVED = 'bubble.best';
+  var SAVED = 'bubble.round';
   var GOAL = 10;
-  var ANIMALS = ['🐶', '🐱', '🐰', '🐸', '🐵', '🐷', '🐮', '🦁', '🐧', '🐢', '🦄', '🐙'];
-  var NAMES = { '🐶': 'dog', '🐱': 'cat', '🐰': 'bunny', '🐸': 'frog', '🐵': 'monkey',
-                '🐷': 'pig', '🐮': 'cow', '🦁': 'lion', '🐧': 'penguin', '🐢': 'turtle',
-                '🦄': 'unicorn', '🐙': 'octopus' };
+  // What can be in a bubble. Round 1 is the first twelve animals; each round
+  // after lets more in, so there are more look-alikes to choose between.
+  var THINGS = [
+    ['🐶', 'dog'], ['🐱', 'cat'], ['🐰', 'bunny'], ['🐸', 'frog'], ['🐵', 'monkey'], ['🐷', 'pig'],
+    ['🐮', 'cow'], ['🦁', 'lion'], ['🐧', 'penguin'], ['🐢', 'turtle'], ['🦄', 'unicorn'], ['🐙', 'octopus'],
+    ['🐯', 'tiger'], ['🐻', 'bear'], ['🐼', 'panda'], ['🐨', 'koala'], ['🦊', 'fox'], ['🐭', 'mouse'],
+    ['🐔', 'chicken'], ['🦉', 'owl'], ['🐝', 'bee'], ['🦋', 'butterfly'], ['🐞', 'ladybird'], ['🐠', 'fish'],
+    ['🐳', 'whale'], ['🦈', 'shark'], ['🐬', 'dolphin'], ['🦀', 'crab'], ['🐘', 'elephant'], ['🦒', 'giraffe'],
+    ['🦓', 'zebra'], ['🐊', 'crocodile'], ['🦕', 'dinosaur'], ['🐍', 'snake'], ['🦔', 'hedgehog'], ['🦩', 'flamingo'],
+    ['🍎', 'apple'], ['🍌', 'banana'], ['🍓', 'strawberry'], ['🍇', 'grapes'], ['🍉', 'watermelon'], ['🍒', 'cherries'],
+    ['🥕', 'carrot'], ['🍕', 'pizza'], ['🍰', 'cake'], ['🍩', 'donut'], ['🍦', 'ice cream'], ['🧁', 'cupcake'],
+    ['🚗', 'car'], ['🚌', 'bus'], ['🚂', 'train'], ['✈️', 'plane'], ['🚀', 'rocket'], ['🚲', 'bike'],
+    ['⭐', 'star'], ['🌙', 'moon'], ['☀️', 'sun'], ['🌈', 'rainbow'], ['❤️', 'heart'], ['🎈', 'balloon'],
+    ['⚽', 'football'], ['🎁', 'present'], ['👑', 'crown'], ['🌸', 'flower'], ['🍄', 'mushroom'], ['🎸', 'guitar']
+  ];
   var TINTS = ['#7ec8ff', '#ff9ad5', '#9df08a', '#ffd24c', '#c3a6ff', '#7ff0e0'];
-
+  function poolFor(round) { return THINGS.slice(0, Math.min(THINGS.length, 12 + (round - 1) * 12)); }
+  function nameOf(emoji) {
+    for (var i = 0; i < THINGS.length; i++) if (THINGS[i][0] === emoji) return THINGS[i][1];
+    return '';
+  }
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function pick(a) { return a[(Math.random() * a.length) | 0]; }
   function saved(k, d) {
@@ -39,6 +56,7 @@
       this.canvas = cfg.canvas;
       this.ctx = this.canvas.getContext('2d');
       this.best = parseInt(saved(SAVED, '0'), 10) || 0;
+      this.round = 1;
       this.paused = false;
       this.running = true;
       this._fit();
@@ -69,8 +87,11 @@
 
     setPaused: function (on) { this.paused = !!on; this.last = performance.now(); },
 
+    // NEXT ROUND: one harder than the round just finished
     again: function () {
       if (!this.running) return;
+      try { global.Confetti.stop(); } catch (e) {}
+      this.round++;
       this._newGame();
       global.RoarAudio.sfx('go');
     },
@@ -83,6 +104,10 @@
       this.next = 0;
       this.over = false;
       this.newBest = false;
+      this.pool = poolFor(this.round).map(function (t) { return t[0]; });
+      this.speed = Math.min(2.2, 1 + (this.round - 1) * 0.2);
+      this.most = Math.min(18, 7 + this.round * 2);
+      this._fit();
       this._newTarget();
       // a few to start with, so the screen is never empty
       for (var i = 0; i < 4; i++) {
@@ -94,7 +119,7 @@
 
     _newTarget: function () {
       var was = this.target, t;
-      do { t = pick(ANIMALS); } while (t === was);
+      do { t = pick(this.pool); } while (t === was);
       this.target = t;
     },
 
@@ -110,15 +135,16 @@
       this.canvas.width = Math.floor(this.W * d);
       this.canvas.height = Math.floor(this.H * d);
       this.ctx.setTransform(d, 0, 0, d, 0, 0);
-      this.R = Math.max(30, Math.min(this.W, this.H) * 0.11);
+      var shrink = Math.max(0.075, 0.11 - ((this.round || 1) - 1) * 0.008);
+      this.R = Math.max(26, Math.min(this.W, this.H) * shrink);
     },
 
     _bubble: function (a) {
       var r = this.R * rnd(0.9, 1.15);
       return {
-        a: a || pick(ANIMALS), r: r, tint: pick(TINTS),
+        a: a || pick(this.pool), r: r, tint: pick(TINTS),
         x: rnd(r, this.W - r), y: this.H + r,
-        vy: rnd(38, 62), wob: rnd(0, 6.28), wobV: rnd(1, 2)
+        vy: rnd(38, 62) * this.speed, wob: rnd(0, 6.28), wobV: rnd(1, 2)
       };
     },
 
@@ -154,8 +180,8 @@
 
     _finish: function () {
       this.over = true;
-      this.newBest = !this.best || this.taps < this.best;
-      if (this.newBest) { this.best = this.taps; save(SAVED, String(this.best)); }
+      this.newBest = this.round > this.best;
+      if (this.newBest) { this.best = this.round; save(SAVED, String(this.best)); }
       global.RoarAudio.sfx('win');
       try { global.Confetti.start(['#ffd24c', '#9df08a', '#7ec8ff', '#ff9ad5']); } catch (e) {}
       this._render();
@@ -164,14 +190,16 @@
     _render: function () {
       var e = this.el;
       if (e.stars) e.stars.textContent = '⭐ ' + this.stars + ' / ' + GOAL;
-      if (e.ask) e.ask.textContent = 'Pop the ' + NAMES[this.target] + ' ' + this.target;
-      if (e.best) e.best.textContent = this.best ? '★ ' + this.best + ' taps' : '★ —';
+      if (e.round) e.round.textContent = 'round ' + this.round;
+      if (e.ask) e.ask.textContent = 'Pop the ' + nameOf(this.target) + ' ' + this.target;
+      if (e.best) e.best.textContent = this.best ? '★ round ' + this.best : '★ —';
       if (e.over) {
         e.over.hidden = !this.over;
         if (this.over) {
+          if (e.overTitle) e.overTitle.textContent = 'Round ' + this.round + ' done!';
           if (e.overScore) e.overScore.textContent = this.taps + ' taps';
           if (e.overBest) {
-            e.overBest.textContent = this.newBest ? '🎉 A NEW BEST!' : 'best ★ ' + this.best + ' taps';
+            e.overBest.textContent = this.newBest ? '🎉 Your best round yet!' : 'best ★ round ' + this.best;
             e.overBest.classList.toggle('is-new', !!this.newBest);
           }
         }
@@ -196,9 +224,9 @@
       if (this.over) return;
 
       this.next -= dt;
-      if (this.next <= 0 && this.bubbles.length < 9) {
+      if (this.next <= 0 && this.bubbles.length < this.most) {
         this.bubbles.push(this._bubble());
-        this.next = rnd(0.6, 1.1);
+        this.next = rnd(0.6, 1.1) / this.speed;
       }
       for (i = this.bubbles.length - 1; i >= 0; i--) {
         var b = this.bubbles[i];
