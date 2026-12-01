@@ -1521,12 +1521,13 @@
     CrossGame.start({
       els: { grid: $('cx-grid'), clues: $('cx-clues'), keys: $('cx-keys'), ask: $('cx-ask'),
              score: $('cx-score'), note: $('cx-note'), over: $('cx-over'),
-             overScore: $('cx-over-score'), overSub: $('cx-over-sub') }
+             overScore: $('cx-over-score'), overSub: $('cx-over-sub'), caseBtn: $('cx-case') }
     });
   }
   on('cx-next', function () { CrossGame.next(); });
   on('cx-hear', function () { CrossGame.hear(); });
   on('cx-hint', function () { CrossGame.hint(); });
+  on('cx-case', function () { CrossGame.toggleCase(); });
   miniLeave('screen-cross', { emoji: '✏️', title: 'Stop the crossword?', stay: 'KEEP GOING' });
 
   function startBubble() {

@@ -20,6 +20,7 @@
   'use strict';
 
   var SAVED = 'cross.done';
+  var CASE = 'cross.upper';
   var KEYS = 'abcdefghijklmnopqrstuvwxyz';
   var PAINT = ['#ff8fb1', '#ffd24c', '#9df08a', '#7ec8ff', '#c3a6ff', '#ffb36b', '#7ff0e0'];
 
@@ -150,6 +151,7 @@
       this.cfg = cfg;
       this.el = cfg.els;
       this.done = parseInt(saved(SAVED, '0'), 10) || 0;
+      this.upper = saved(CASE, '0') === '1';
       this.running = true;
       this.paused = false;
       this._keyboard();
@@ -217,6 +219,23 @@
       key = w.cells[this.cur];
       if (!this._locked(key)) delete this.fill[key];
       this._paint();
+    },
+
+    // abc or ABC, on the keys and in the squares alike; kept for next time
+    toggleCase: function () {
+      this.upper = !this.upper;
+      save(CASE, this.upper ? '1' : '0');
+      this._caseKeys();
+      this._paint();
+    },
+
+    _caseKeys: function () {
+      var up = this.upper;
+      Array.prototype.forEach.call(this.el.keys.querySelectorAll('.cx-key[data-ch]'), function (b) {
+        var ch = b.getAttribute('data-ch');
+        b.textContent = up ? ch.toUpperCase() : ch;
+      });
+      if (this.el.caseBtn) this.el.caseBtn.textContent = up ? '🔡 abc' : '🔠 ABC';
     },
 
     hear: function () {
@@ -379,7 +398,8 @@
       var self = this, p = this.p, w = p.words[this.sel], k;
       for (k in this.cells) {
         var cell = this.cells[k];
-        cell.querySelector('.cx-ch').textContent = (this.fill[k] || '').toUpperCase();
+        var ch = this.fill[k] || '';
+        cell.querySelector('.cx-ch').textContent = this.upper ? ch.toUpperCase() : ch;
         cell.classList.remove('is-word', 'is-cur', 'is-done');
         cell.style.background = '';
       }
@@ -419,10 +439,11 @@
 
     _keyboard: function () {
       var self = this, box = this.el.keys;
-      if (box.childNodes.length) return;
+      if (box.childNodes.length) { this._caseKeys(); return; }
       KEYS.split('').forEach(function (ch) {
         var b = h('button', 'cx-key', ch);
         b.type = 'button';
+        b.setAttribute('data-ch', ch);
         b.addEventListener('click', function () { if (!self.paused) self.type(ch); });
         box.appendChild(b);
       });
@@ -430,6 +451,7 @@
       del.type = 'button';
       del.addEventListener('click', function () { if (!self.paused) self.back(); });
       box.appendChild(del);
+      this._caseKeys();
     }
   };
 
