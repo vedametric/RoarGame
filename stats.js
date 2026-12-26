@@ -63,7 +63,7 @@
     clock: 'ClockGame', snake: 'SnakeGame', duel: 'DuelGame',
     run: 'RunGame', pairs: 'PairsGame', catch: 'CatchGame',
     bounce: 'BounceGame', tree: 'TreeGame', copy: 'CopyGame',
-    odd: 'OddGame', cups: 'CupsGame'
+    odd: 'OddGame', cups: 'CupsGame', animal: 'AnimalSim'
   };
 
   /* The numbers worth keeping, named as the games themselves name them. Not
@@ -72,7 +72,7 @@
   var NUMBERS = ['score', 'best', 'turns', 'found', 'won', 'round', 'level',
                  'lives', 'eaten', 'picked', 'wilts', 'dist', 'mine', 'theirs',
                  'right', 'wrong', 'stars', 'streak', 'hints', 'band', 'done',
-                 'stage', 'n', 'time'];
+                 'stage', 'n', 'time', 'qdone'];
 
   function saved(k, d) {
     try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; }

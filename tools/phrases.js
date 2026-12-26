@@ -15,6 +15,7 @@ require('../spell-words.js');
 require('../game-count.js');
 require('../game-spell.js');
 require('../game-clock.js');
+require('../game-animal.js');
 
 /* Letters are recorded as the bare capital, which the phonemiser reads as the
    letter's name. Spelling them out phonetically was worse, not better: "ay"
@@ -88,6 +89,9 @@ var MISC = {
   'm-dragsky':   'Drag the sky to look around.'
 };
 Object.keys(MISC).forEach(function (k) { add(k, MISC[k]); });
+
+/* ── animal world's quests ────────────────────────────────────── */
+Object.keys(AnimalSim.LINES).forEach(function (k) { add(k, AnimalSim.LINES[k]); });
 
 module.exports = out;
 

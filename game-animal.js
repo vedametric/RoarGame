@@ -1,12 +1,11 @@
 /*
  * game-animal.js — "ANIMAL WORLD"
  *
- * A real 3D meadow you roam as an animal — a goat, a fly or a monkey — eating,
- * pooping, headbutting and generally messing about. Built on Three.js (the
- * vendored copy in vendor/), so it has real lighting, a sun that casts shadows,
- * rolling ground, fog for distance, and a third-person camera that follows you
- * round like a GTA-style world. No image assets: every animal, tree, rock,
- * sheep and chicken is built from primitives in code.
+ * A real 3D meadow you roam as an animal — a goat, a fly, a monkey or a
+ * unicorn — eating, pooping, headbutting and generally messing about. Built on
+ * Three.js (the vendored copy in vendor/), so it has real lighting, a sun that
+ * casts shadows, rolling ground and fog for distance. No image assets: every
+ * animal, tree, rock, sheep and chicken is built from primitives in code.
  *
  * The world: gently rolling terrain from layered sines (everything sits on it,
  * you included), thousands of instanced grass blades, trees whose canopies hold
@@ -14,54 +13,83 @@
  * fence round the edge, wandering sheep and chickens that scatter when you
  * charge them, butterflies over the flowers and clouds drifting overhead.
  *
- * Controls: a thumb-stick anywhere on the left of the screen walks you, relative
- * to the camera; drag on the right to look around; the buttons on the right do
- * the animal's tricks. Arrow keys / WASD work on a computer. A little quest
- * ("eat 5 flowers", "scare 3 sheep") gives a small child something to aim at,
- * with a fanfare when it's done — but there's no timer and nothing to lose.
+ * Controls: six buttons. Forward, back, a step to either side, and turn left
+ * or right. ONLY the turn buttons (or dragging the picture) turn the animal,
+ * and the camera is fixed behind it, so "up" on the pad is always up the
+ * screen. It used to be a thumb-stick steering relative to a camera that was
+ * itself chasing the animal round, and the two fed each other: hold back and
+ * you span on the spot, four turns in six seconds — and its left and right were the
+ * wrong way round besides. The pad is one surface, so a thumb can slide from
+ * button to button, and a thumb on the join between two presses both.
+ *
+ * Quests come in threes, never ask for more than three of anything, are read
+ * out loud, and show where to go: a beam of light stands over the thing, and
+ * the turn button that faces her towards it glows. Three quests is a party and
+ * something new to wear. There's no timer and nothing to lose.
  */
 (function (global) {
   'use strict';
 
-  var SAVED = 'animal.best';
+  var SAVED = 'animal.best', HATKEY = 'animal.hats';
   var TAU = Math.PI * 2;
   var R = 108;                          // the meadow's radius, ringed by a fence
   var POND = { x: -42, z: 30, r: 13 };
   var BARN = { x: 38, z: -38, r: 7.5 };
 
   var ANIMALS = {
-    goat:   { name: 'GOAT',   eats: { grass: 1, flower: 1, apple: 1 }, fly: false, special: 'butt',
-              speed: 13, turn: 4.2, camDist: 10, camH: 4.2, size: 1 },
-    fly:    { name: 'FLY',    eats: { poop: 1, apple: 1 }, fly: true, special: 'alt',
-              speed: 16, turn: 5.5, camDist: 7, camH: 2.4, size: 0.6 },
-    monkey: { name: 'MONKEY', eats: { banana: 1, apple: 1 }, fly: false, special: 'jump',
-              speed: 14, turn: 4.6, camDist: 9.5, camH: 4, size: 1 }
+    goat:    { name: 'GOAT',    eats: { grass: 1, flower: 1, apple: 1 }, special: 'butt',
+               speed: 11, camDist: 10.5, camH: 6.4, size: 1, hat: [0, 0.36, 0.02, 1], eyes: [0, 0.13, 0.46, 1.05] },
+    fly:     { name: 'FLY',     eats: { poop: 1, apple: 1 }, fly: true, special: 'alt',
+               speed: 12, camDist: 7.6, camH: 3.6, size: 0.75, hat: [0, 0.22, 0, 0.62], eyes: [0, 0.07, 0.33, 0.78] },
+    monkey:  { name: 'MONKEY',  eats: { banana: 1, apple: 1 }, special: 'jump',
+               speed: 11.5, camDist: 10, camH: 6.2, size: 1, hat: [0, 0.44, 0, 1], eyes: [0, 0.08, 0.64, 0.95] },
+    unicorn: { name: 'UNICORN', eats: { grass: 1, flower: 1, apple: 1 }, special: 'zoom',
+               speed: 12.5, camDist: 11.5, camH: 7, size: 1, hat: [0, 0.36, -0.14, 0.85], eyes: [0, 0.07, 0.4, 1.1] }
   };
 
-  var QUESTS = {
-    goat: [
-      { key: 'flower', n: 5, text: '🌸 eat flowers' },
-      { key: 'rock',   n: 3, text: '🪨 headbutt rocks' },
-      { key: 'poop',   n: 2, text: '💩 do a poop' },
-      { key: 'apple',  n: 2, text: '🍎 shake down apples' },
-      { key: 'scare',  n: 3, text: '🐑 scare the animals' },
-      { key: 'grass',  n: 6, text: '🌱 eat tasty grass' }
-    ],
-    monkey: [
-      { key: 'banana', n: 3, text: '🍌 knock down bananas' },
-      { key: 'jump',   n: 8, text: '⤴ jump about' },
-      { key: 'poop',   n: 2, text: '💩 do a poop' },
-      { key: 'scare',  n: 3, text: '🐔 scare the chickens' },
-      { key: 'apple',  n: 2, text: '🍎 eat apples' }
-    ],
-    fly: [
-      { key: 'poop',   n: 4, text: '💩 eat poops (yum)' },
-      { key: 'pond',   n: 1, text: '🌊 fly over the pond' },
-      { key: 'high',   n: 1, text: '☁️ fly up to the clouds' },
-      { key: 'apple',  n: 2, text: '🍎 find apples' },
-      { key: 'barn',   n: 1, text: '🏠 buzz round the barn' }
-    ]
+  /* Quests. `key` is what has to happen, `n` how many times (never over three:
+     that is as many as she can keep hold of), `do` which button does it, if
+     one does. Each line is spoken from a recorded clip, filed as aw-<id>. */
+  var Q = {
+    flower: { key: 'flower', n: 3, icon: '🌸', text: 'Eat flowers',       say: 'Eat three flowers!' },
+    apple:  { key: 'apple',  n: 2, icon: '🍎', text: 'Eat apples',        say: 'Eat two apples!' },
+    banana: { key: 'banana', n: 2, icon: '🍌', text: 'Eat bananas',       say: 'Jump under a tree to get a banana!', do: 'jump' },
+    shake:  { key: 'shake',  n: 2, icon: '🌳', text: 'Bump the trees',    say: 'Bump a tree to shake the apples down!', do: 'butt' },
+    rock:   { key: 'rock',   n: 2, icon: '🪨', text: 'Bump the rocks',    say: 'Bump the big rocks!', do: 'butt' },
+    star:   { key: 'star',   n: 3, icon: '⭐', text: 'Catch the stars',   say: 'Catch three stars!' },
+    jstar:  { key: 'star',   n: 3, icon: '⭐', text: 'Jump for stars',    say: 'Jump up and catch the stars!', do: 'jump' },
+    hoop:   { key: 'hoop',   n: 3, icon: '🌈', text: 'Through the hoops', say: 'Go through the rainbow hoops!' },
+    hello:  { key: 'hello',  n: 3, icon: '👋', text: 'Say hello',         say: 'Say hello to the animals!' },
+    chick:  { key: 'chick',  n: 1, icon: '🐥', text: 'Take chick home',   say: 'The baby chick is lost. Take it home to the barn!' },
+    ball:   { key: 'ball',   n: 1, icon: '🏐', text: 'Ball in the pond',  say: 'Push the ball into the pond!' },
+    splash: { key: 'splash', n: 1, icon: '💦', text: 'Splash!',           say: 'Go for a splash in the pond!' },
+    pond:   { key: 'splash', n: 1, icon: '💦', text: 'Buzz the pond',     say: 'Fly over the pond!' },
+    poop:   { key: 'poop',   n: 1, icon: '💩', text: 'Do a poop',         say: 'Do a great big poop!', do: 'poop' },
+    yuck:   { key: 'yuck',   n: 3, icon: '💩', text: 'Eat poop. Yum!',    say: 'Eat some poop. Yum yum!' },
+    high:   { key: 'high',   n: 1, icon: '☁️', text: 'Up to the clouds',  say: 'Fly right up to the clouds!', do: 'up' },
+    bloom:  { key: 'bloom',  n: 3, icon: '🌷', text: 'Grow flowers',      say: 'Zoom to make the flowers grow!', do: 'zoom' },
+    paint:  { key: 'paint',  n: 3, icon: '🎨', text: 'Rainbow friends',   say: 'Zoom past the animals to turn them rainbow!', do: 'zoom' }
   };
+  Object.keys(Q).forEach(function (id) { Q[id].id = id; });
+  // Three to a party. The first of the first three is always an easy one.
+  var QUESTS = {
+    goat:    [['flower', 'star', 'shake'], ['hello', 'rock', 'splash'], ['poop', 'ball', 'chick']],
+    monkey:  [['banana', 'jstar', 'hello'], ['splash', 'ball', 'poop'], ['apple', 'chick', 'jstar']],
+    fly:     [['yuck', 'hoop', 'hello'], ['high', 'pond', 'star'], ['apple', 'poop', 'chick']],
+    unicorn: [['star', 'bloom', 'paint'], ['hoop', 'apple', 'splash'], ['poop', 'hello', 'chick']]
+  };
+
+  // What a party wins, in order. Once won it is worn, whichever animal she is.
+  var HATS = [
+    { id: 'party',   icon: '🥳', say: 'You won a party hat!' },
+    { id: 'shades',  icon: '😎', say: 'You won some cool sunglasses!' },
+    { id: 'flowers', icon: '🌼', say: 'You won a crown of flowers!' },
+    { id: 'top',     icon: '🎩', say: 'You won a magic top hat!' },
+    { id: 'crown',   icon: '👑', say: 'You won a golden crown!' }
+  ];
+  var LINES = { 'aw-party': 'Hooray! Party time!', 'aw-done': 'You did it!', 'aw-hungry': 'Eat something first!' };
+  Object.keys(Q).forEach(function (id) { LINES['aw-' + id] = Q[id].say; });
+  HATS.forEach(function (h) { LINES['aw-hat-' + h.id] = h.say; });
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pick(a) { return a[(Math.random() * a.length) | 0]; }
@@ -93,6 +121,8 @@
     return h;
   }
 
+  var RAINBOW = [0xff5d73, 0xff9f43, 0xffe14d, 0x5bd66f, 0x4db8ff, 0xb57bff];
+
   var M = {};   // shared materials (made once THREE exists)
   function mats() {
     if (M.ready) return M;
@@ -113,6 +143,9 @@
     M.sand = std(0xd8c48c); M.lily = std(0x4caf50);
     M.barn = std(0xb0322c); M.roof = std(0x5c2e2a); M.door = std(0x3a1f1a); M.fence = std(0xb08a5a);
     M.grassEat = std(0x7ee04a, { emissive: 0x143a00 });
+    M.uni = std(0xfff4fb, { roughness: 0.55 }); M.uniHoof = std(0xe9a8ff, { roughness: 0.4 });
+    M.gold = std(0xffd24c, { roughness: 0.25, metalness: 0.35, emissive: 0x5a3c00 });
+    M.rainbow = RAINBOW.map(function (c) { return std(c, { roughness: 0.55 }); });
     M.cloud = new T.MeshLambertMaterial({ color: 0xffffff });
     M.wisp = new T.MeshBasicMaterial({ color: 0x9be36a, transparent: true, opacity: 0.35, depthWrite: false });
     M.ready = true;
@@ -122,6 +155,7 @@
   var AnimalSim = {
     running: false,
     ANIMALS: ANIMALS,
+    QUESTS: QUESTS, Q: Q, HATS: HATS, LINES: LINES,
     groundY: groundY,
 
     start: function (cfg) {
@@ -152,6 +186,8 @@
     stop: function () {
       this.running = false;
       cancelAnimationFrame(this.raf);
+      clearTimeout(this._confT);
+      if (this._partying) { this._partying = false; try { global.Confetti.stop(); } catch (e) {} }
       if (this._onResize) removeEventListener('resize', this._onResize);
       this._onResize = null;
       this._unbind();
@@ -160,8 +196,7 @@
 
     setPaused: function (on) {
       this.paused = !!on;
-      this.stick = null; this.stickId = null; this.held = {}; this.keys = {};
-      this._stickUI(false);
+      this._letGo();
       this.last = performance.now();
     },
 
@@ -232,6 +267,7 @@
       this.obst = [];      // circles you can't walk through: trees, rocks, barn, pond
       this.trees = []; this.rocks = []; this.food = []; this.poops = []; this.critters = [];
       this.flies = []; this.clouds = []; this.bits = []; this.pops = []; this.wisps = [];
+      this.stars = []; this.hoops = []; this.chick = null; this.ball = null;
 
       for (i = 0; i < 30; i++) this._tree(this._spot(14, 96));
       for (i = 0; i < 14; i++) this._rock(this._spot(12, 98));
@@ -244,6 +280,10 @@
       for (i = 0; i < 10; i++) this._butterfly();
       for (i = 0; i < 9; i++) this._cloud();
 
+      if (this.A.fly) for (i = 0; i < 8; i++) this._dropPoop(this._spot(8, 60), 1);   // dinner is served
+
+      this._beacon();
+      this._trail();
       this._player();
       this._init();
     },
@@ -253,7 +293,10 @@
     _teardown: function () {
       if (!this.scene) return;
       var keep = [];
-      for (var k in M) if (M[k] && M[k].isMaterial) keep.push(M[k]);
+      for (var k in M) {
+        if (Array.isArray(M[k])) keep = keep.concat(M[k]);
+        else if (M[k] && M[k].isMaterial) keep.push(M[k]);
+      }
       this.scene.traverse(function (o) {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
@@ -435,14 +478,15 @@
       this.obst.push({ x: sp.x, z: sp.z, r: 1.3, kind: 'bush' });
     },
 
-    _flower: function (sp) {
+    _flower: function (sp, grow) {
       var T = global.THREE, m = mats(), g = new T.Group(), y = groundY(sp.x, sp.z);
       var stem = new T.Mesh(new T.CylinderGeometry(0.05, 0.07, 0.9, 5), m.stem); stem.position.y = 0.45;
       var head = new T.Mesh(new T.SphereGeometry(0.28, 8, 6), new T.MeshStandardMaterial({ color: pick([0xff5da2, 0xffd84d, 0xff7b3d, 0xc084fc, 0x60d3ff, 0xffffff]), roughness: 0.6 }));
       head.material._own = true; head.position.y = 0.95; head.scale.y = 0.55;
       var mid = new T.Mesh(new T.SphereGeometry(0.11, 6, 5), m.banana); mid.position.y = 1.05;
       g.add(stem, head, mid); g.position.set(sp.x, y, sp.z); this.scene.add(g);
-      this.food.push({ g: g, kind: 'flower', x: sp.x, z: sp.z, y: y + 0.8, r: 1.4, wob: rand(0, TAU) });
+      if (grow) g.scale.setScalar(grow);
+      this.food.push({ g: g, kind: 'flower', x: sp.x, z: sp.z, y: y + 0.8, wob: rand(0, TAU), grow: grow || 1 });
     },
 
     _grassEat: function (sp) {
@@ -473,10 +517,10 @@
       this.food.push({ g: g, kind: kind, x: sp.x, z: sp.z, y: y + 0.36, r: 1.5, wob: rand(0, TAU), vy: fromY == null ? 0 : -1, falling: fromY != null, bounced: false });
     },
 
-    _poopMesh: function () {
+    _poopMesh: function (rainbow) {
       var T = global.THREE, m = mats(), g = new T.Group();
-      [[0.42, 0], [0.32, 0.28], [0.2, 0.5]].forEach(function (s) {
-        var b = new T.Mesh(new T.SphereGeometry(s[0], 10, 8), m.poop); b.scale.y = 0.65; b.position.y = s[1]; b.castShadow = true; g.add(b);
+      [[0.42, 0], [0.32, 0.28], [0.2, 0.5]].forEach(function (s, i) {
+        var b = new T.Mesh(new T.SphereGeometry(s[0], 10, 8), rainbow ? m.rainbow[[5, 4, 0][i]] : m.poop); b.scale.y = 0.65; b.position.y = s[1]; b.castShadow = true; g.add(b);
       });
       return g;
     },
@@ -510,7 +554,7 @@
       if (kind === 'sheep') {
         body = new T.Group();
         [[0, 0, 0, 0.9], [0.5, 0.2, 0.3, 0.55], [-0.5, 0.2, -0.3, 0.55], [0.1, 0.35, -0.5, 0.5], [-0.2, 0.3, 0.5, 0.5]].forEach(function (b) {
-          var s = new T.Mesh(new T.SphereGeometry(b[3], 10, 8), m.white); s.position.set(b[0], b[1], b[2]); s.castShadow = true; body.add(s);
+          var s = new T.Mesh(new T.SphereGeometry(b[3], 10, 8), m.white); s.position.set(b[0], b[1], b[2]); s.castShadow = true; s.userData.coat = true; body.add(s);
         });
         body.position.y = 1.15; g.add(body);
         head = new T.Mesh(new T.BoxGeometry(0.5, 0.5, 0.65), m.black); head.position.set(0, 1.35, 1.0); head.castShadow = true; g.add(head);
@@ -520,8 +564,8 @@
           var leg = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.75, 6), m.black); leg.position.y = -0.37; lg.add(leg); g.add(lg); legs.push(lg);
         });
       } else {
-        body = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), Math.random() < 0.5 ? m.white : m.tan); body.scale.set(1, 0.9, 1.25); body.position.y = 0.75; body.castShadow = true; g.add(body);
-        head = new T.Mesh(new T.SphereGeometry(0.24, 8, 6), body.material); head.position.set(0, 1.25, 0.45); g.add(head);
+        body = new T.Mesh(new T.SphereGeometry(0.45, 10, 8), Math.random() < 0.5 ? m.white : m.tan); body.scale.set(1, 0.9, 1.25); body.position.y = 0.75; body.castShadow = true; body.userData.coat = true; g.add(body);
+        head = new T.Mesh(new T.SphereGeometry(0.24, 8, 6), body.material); head.position.set(0, 1.25, 0.45); head.userData.coat = true; g.add(head);
         var beak = new T.Mesh(new T.ConeGeometry(0.08, 0.25, 5), m.orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.22, 0.75); g.add(beak);
         var comb = new T.Mesh(new T.SphereGeometry(0.1, 6, 5), m.red); comb.position.set(0, 1.5, 0.45); g.add(comb);
         var tail = new T.Mesh(new T.ConeGeometry(0.16, 0.5, 5), m.black); tail.rotation.x = -1.1; tail.position.set(0, 1.0, -0.55); g.add(tail);
@@ -533,7 +577,7 @@
       g.position.set(sp.x, y, sp.z);
       this.scene.add(g);
       var c = { kind: kind, g: g, body: body, legs: legs, x: sp.x, z: sp.z, y: 0, vy: 0, yaw: rand(0, TAU), tx: sp.x, tz: sp.z, wait: rand(1, 4),
-                speed: kind === 'sheep' ? 2.6 : 3.2, flee: 0, walk: 0, spin: 0, pooped: rand(20, 60) };
+                speed: kind === 'sheep' ? 2.6 : 3.2, flee: 0, walk: 0, spin: 0, hi: 0, met: -1, painted: false, pooped: rand(20, 60) };
       this.critters.push(c);
     },
 
@@ -563,6 +607,8 @@
         });
         var tail = new T.Mesh(new T.ConeGeometry(0.12, 0.45, 5), m.cream); tail.position.set(0, 1.65, -1.35); tail.rotation.x = -0.9; g.add(tail); P.tail = tail;
         P.h = 0;
+      } else if (k === 'unicorn') {
+        this._unicorn(g, P);
       } else if (k === 'monkey') {
         var mb = new T.Mesh(new T.SphereGeometry(0.62, 12, 10), m.brown); mb.scale.set(1, 1.15, 0.9); mb.position.y = 1.35; mb.castShadow = true; g.add(mb); P.body = mb;
         var belly = new T.Mesh(new T.SphereGeometry(0.42, 10, 8), m.tan); belly.scale.set(1, 1.1, 0.5); belly.position.set(0, 1.25, 0.42); g.add(belly);
@@ -609,123 +655,168 @@
       g.scale.set(s, s, s);
       this.scene.add(g);
       this.player = P;
+      this._wear();
+    },
+
+    // White, leggy, and rainbow everywhere it can be: mane, tail and the horn
+    // that does the magic.
+    _unicorn: function (g, P) {
+      var T = global.THREE, m = mats(), i;
+      function add(to, geo, mat, x, y, z) {
+        var o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; to.add(o); return o;
+      }
+      var body = add(g, new T.CapsuleGeometry(0.66, 1.35, 6, 12), m.uni, 0, 1.55, 0); body.rotation.x = Math.PI / 2; P.body = body;
+      var neck = add(g, new T.CylinderGeometry(0.27, 0.42, 1.25, 10), m.uni, 0, 2.2, 1.0); neck.rotation.x = 0.5;
+      var head = new T.Group(); head.position.set(0, 2.85, 1.4); P.head = head; g.add(head);
+      add(head, new T.SphereGeometry(0.42, 14, 10), m.uni, 0, 0, 0);
+      var snout = add(head, new T.CapsuleGeometry(0.24, 0.35, 5, 10), m.uni, 0, -0.16, 0.45); snout.rotation.x = Math.PI / 2 + 0.25;
+      add(head, new T.SphereGeometry(0.2, 10, 8), m.pink, 0, -0.24, 0.72).scale.set(1, 0.8, 0.6);
+      [-1, 1].forEach(function (d) {
+        add(head, new T.SphereGeometry(0.1, 8, 6), m.eye, d * 0.33, 0.06, 0.24);
+        add(head, new T.SphereGeometry(0.035, 6, 5), m.white, d * 0.4, 0.1, 0.29);
+        var ear = add(head, new T.ConeGeometry(0.12, 0.36, 6), m.uni, d * 0.24, 0.42, -0.08); ear.rotation.z = -d * 0.25;
+      });
+      var horn = add(head, new T.ConeGeometry(0.11, 0.95, 10), m.gold, 0, 0.75, 0.24); horn.rotation.x = 0.35; P.horn = horn;
+      for (i = 0; i < 6; i++) {                    // the mane, one colour to a tuft, down the back of the neck
+        add(g, new T.SphereGeometry(0.27 - i * 0.012, 9, 7), m.rainbow[i], 0, 3.15 - i * 0.24, 1.08 - i * 0.14).scale.set(0.7, 1, 1);
+      }
+      add(head, new T.SphereGeometry(0.17, 8, 6), m.rainbow[4], 0, 0.36, 0.08);
+      [[-0.36, 0.8], [0.36, 0.8], [-0.36, -0.75], [0.36, -0.75]].forEach(function (l) {
+        var lg = new T.Group(); lg.position.set(l[0], 1.25, l[1]);
+        add(lg, new T.CylinderGeometry(0.15, 0.11, 1.15, 8), m.uni, 0, -0.58, 0);
+        add(lg, new T.CylinderGeometry(0.13, 0.16, 0.2, 8), m.uniHoof, 0, -1.15, 0);
+        g.add(lg); P.legs.push(lg);
+      });
+      for (i = 0; i < 6; i++) {
+        var tb = new T.Mesh(new T.SphereGeometry(0.24 - Math.abs(i - 2) * 0.03, 8, 6), m.rainbow[i]);
+        g.add(tb); P.tailBits.push(tb);
+      }
+      P.h = 0;
     },
 
     _init: function () {
       this.pos = { x: 0, y: 0, z: -30 };
       this.y = 0; this.vy = 0;
       this.yaw = 0;                          // facing, 0 looks north (+z)
-      this.camYaw = 0; this.camPitch = 0.28;
-      this.camPos = null;
-      this.belly = 20; this.score = 0; this.newBest = false;
+      this.camYaw = 0; this.camPos = null; this.camLook = null;
+      this.vf = 0; this.vs = 0; this.vt = 0; // forward, sideways and turning, all eased
+      this.belly = 30; this.score = 0; this.newBest = false;
       this.walk = 0; this.chomp = 0; this.pooped = 0; this.butt = 0; this.buttHit = false; this.land = 0;
-      this.stick = null; this.stickId = null; this.stickBase = null; this.held = {}; this.keys = {};
-      this.look = null; this.lookId = null;
-      this.time = 0; this.shake = 0;
+      this.zoom = 0; this.bloomT = 0; this.inPond = false; this.splashT = 0; this.wedged = 0; this.ghost = 0;
+      this._letGo();
+      this.time = 0; this.shake = 0; this.guideT = 0; this.target = null;
       this.fullNag = 0;
-      this.qi = 0; this.qn = 0; this.qdone = 0;
-      this.pond = false; this.high = false;
       this.hover = this.A.fly ? 3 : 0;
-      this._quest(0);
+      this.set = 0; this.step = 0; this.qn = 0; this.qdone = 0; this.serial = 0; this.rest = 0;
+      this._startQuest();
       this._placePlayer();
     },
 
     /* ── input ─────────────────────────────────────────────────── */
 
+    _letGo: function () {
+      this.fingers = {}; this.pad = {}; this.held = {}; this.keys = {}; this.look = null; this.lookId = null;
+      this._padUI();
+    },
+
+    /* The pad is one touch surface rather than six buttons. A thumb slides off
+       a button without noticing, and with separate buttons that means the
+       animal stops dead; here it is simply on the next one. Each finger
+       presses whatever is under it, a finger on the join between two presses
+       both (forward and turn: a curve), and one that has drifted off the edge
+       still holds whatever it is nearest. */
+    _padAt: function (x, y) {
+      var out = [], near = null, nearD = 1e9, cells = this.el.pad ? this.el.pad.querySelectorAll('[data-mv]') : [];
+      for (var i = 0; i < cells.length; i++) {
+        var r = cells[i].getBoundingClientRect();
+        var d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+        if (d < 7) out.push(cells[i].getAttribute('data-mv'));
+        if (d < nearD) { nearD = d; near = cells[i].getAttribute('data-mv'); }
+      }
+      // forward and back share a join too, and pressing both would be nothing
+      if (!out.length || (out.indexOf('f') >= 0 && out.indexOf('b') >= 0)) return near ? [near] : [];
+      return out;
+    },
+
+    _padSync: function () {
+      this.pad = {};
+      for (var id in this.fingers) for (var i = 0; i < this.fingers[id].length; i++) this.pad[this.fingers[id][i]] = true;
+      this._padUI();
+    },
+
+    _padUI: function () {
+      var cells = this.el && this.el.pad ? this.el.pad.querySelectorAll('[data-mv]') : [];
+      for (var i = 0; i < cells.length; i++) cells[i].classList.toggle('is-on', !!(this.pad && this.pad[cells[i].getAttribute('data-mv')]));
+    },
+
     _bind: function () {
-      var self = this;
-      // Left of the screen: a thumb-stick where you put your thumb. Right of it
-      // (off the buttons): drag to look around.
-      this._down = function (e) {
-        if (self.paused) return;
-        var r = self.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        if (self.stickId == null && x < self.W * 0.55) {
-          self.stickId = e.pointerId; self.stickBase = { x: x, y: y }; self.stick = { x: 0, y: 0 };
-          self._stickUI(true, x, y, 0, 0);
-        } else if (self.lookId == null) {
-          self.lookId = e.pointerId; self.look = { x: x, y: y };
-        }
-        try { self.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      var self = this, pad = this.el.pad;
+      this._handlers = [];
+      function on(el, type, fn) { if (!el) return; el.addEventListener(type, fn, { passive: false }); self._handlers.push([el, type, fn]); }
+
+      on(pad, 'pointerdown', function (e) {
         e.preventDefault();
-      };
-      this._move = function (e) {
-        var r = self.canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        if (self.stickId === e.pointerId && self.stickBase) {
-          var dx = x - self.stickBase.x, dy = y - self.stickBase.y, mx = Math.min(self.W, self.H) * 0.13;
-          var len = Math.hypot(dx, dy), k = len > mx ? mx / len : 1;
-          self.stick = { x: dx * k / mx, y: dy * k / mx };
-          self._stickUI(true, self.stickBase.x, self.stickBase.y, dx * k, dy * k);
-          e.preventDefault();
-        } else if (self.lookId === e.pointerId && self.look) {
-          self.camYaw -= (x - self.look.x) * 0.0075;
-          self.camPitch = clamp(self.camPitch + (y - self.look.y) * 0.004, 0.02, 0.8);
-          self.look = { x: x, y: y };
-          e.preventDefault();
-        }
-      };
-      this._up = function (e) {
-        if (self.stickId === e.pointerId) { self.stickId = null; self.stick = null; self.stickBase = null; self._stickUI(false); }
-        if (self.lookId === e.pointerId) { self.lookId = null; self.look = null; }
-      };
-      this.canvas.addEventListener('pointerdown', this._down, { passive: false });
-      this.canvas.addEventListener('pointermove', this._move, { passive: false });
-      this.canvas.addEventListener('pointerup', this._up, { passive: false });
-      this.canvas.addEventListener('pointercancel', this._up, { passive: false });
+        if (self.paused) return;
+        self.fingers[e.pointerId] = self._padAt(e.clientX, e.clientY); self._padSync();
+        try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      on(pad, 'pointermove', function (e) {
+        if (!self.fingers[e.pointerId]) return;
+        e.preventDefault();
+        self.fingers[e.pointerId] = self._padAt(e.clientX, e.clientY); self._padSync();
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) {
+        on(pad, t, function (e) { delete self.fingers[e.pointerId]; self._padSync(); });
+      });
+
+      // Dragging the picture turns her too. Sideways only: a camera that can
+      // be tipped is a camera that ends up pointing at the sky.
+      on(this.canvas, 'pointerdown', function (e) {
+        e.preventDefault();
+        if (self.paused || self.lookId != null) return;
+        self.lookId = e.pointerId; self.look = e.clientX;
+        try { self.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      on(this.canvas, 'pointermove', function (e) {
+        if (self.lookId !== e.pointerId) return;
+        e.preventDefault();
+        self.yaw -= (e.clientX - self.look) * 0.008; self.look = e.clientX;
+      });
+      ['pointerup', 'pointercancel'].forEach(function (t) {
+        on(self.canvas, t, function (e) { if (self.lookId === e.pointerId) { self.lookId = null; self.look = null; } });
+      });
 
       // keyboard for a computer
-      var KEYS = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', Space: 'act', KeyE: 'poop', KeyQ: 'down' };
+      var KEYS = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'tl', ArrowRight: 'tr', KeyA: 'l', KeyD: 'r', Space: 'act', KeyE: 'poop', KeyQ: 'down' };
       this._key = function (e) {
         var k = KEYS[e.code]; if (!k) return;
-        var on = e.type === 'keydown';
-        if (k === 'act' && on && !e.repeat) { if (self.A.special === 'butt') self.headbutt(); else if (self.A.special === 'jump') self.jump(); else self.held.up = true; }
-        if (k === 'act' && !on) self.held.up = false;
-        if (k === 'poop' && on && !e.repeat) self.poop();
-        if (k === 'down') self.held.down = on;
-        self.keys[k] = on;
+        var dn = e.type === 'keydown';
+        if (k === 'act' && dn && !e.repeat) self._special();
+        if (k === 'act' && self.A.fly) self.held.up = dn;
+        if (k === 'poop' && dn && !e.repeat) self.poop();
+        if (k === 'down') self.held.down = dn;
+        self.keys[k] = dn;
         e.preventDefault();
       };
-      addEventListener('keydown', this._key); addEventListener('keyup', this._key);
+      on(global, 'keydown', this._key); on(global, 'keyup', this._key);
 
-      // The action buttons: a tap for poop/butt/jump, a hold for the fly's up/down.
+      // The action buttons: a tap for a trick, a hold for the fly's up and down.
       var b = this.el.buttons || {};
-      this._btnHandlers = [];
-      function tap(el, fn) { if (!el) return; var h = function (e) { e.preventDefault(); fn(); }; el.addEventListener('pointerdown', h, { passive: false }); self._btnHandlers.push([el, 'pointerdown', h]); }
-      function hold(el, key) {
-        if (!el) return;
-        var dn = function (e) { e.preventDefault(); self.held[key] = true; };
-        var upf = function () { self.held[key] = false; };
-        el.addEventListener('pointerdown', dn, { passive: false });
-        el.addEventListener('pointerup', upf); el.addEventListener('pointercancel', upf); el.addEventListener('pointerleave', upf);
-        self._btnHandlers.push([el, 'pointerdown', dn], [el, 'pointerup', upf], [el, 'pointercancel', upf], [el, 'pointerleave', upf]);
+      function tap(el, fn) { on(el, 'pointerdown', function (e) { e.preventDefault(); fn(); }); }
+      function hold(el, k) {
+        on(el, 'pointerdown', function (e) { e.preventDefault(); if (!self.paused) self.held[k] = true; });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { on(el, t, function () { self.held[k] = false; }); });
       }
       tap(b.poop, function () { self.poop(); });
       tap(b.butt, function () { self.headbutt(); });
       tap(b.jump, function () { self.jump(); });
+      tap(b.zoom, function () { self.gallop(); });
       hold(b.up, 'up'); hold(b.down, 'down');
     },
 
     _unbind: function () {
-      if (this._down) {
-        this.canvas.removeEventListener('pointerdown', this._down);
-        this.canvas.removeEventListener('pointermove', this._move);
-        this.canvas.removeEventListener('pointerup', this._up);
-        this.canvas.removeEventListener('pointercancel', this._up);
-        this._down = this._move = this._up = null;
-      }
-      if (this._key) { removeEventListener('keydown', this._key); removeEventListener('keyup', this._key); this._key = null; }
-      (this._btnHandlers || []).forEach(function (h) { h[0].removeEventListener(h[1], h[2]); });
-      this._btnHandlers = null;
-      this._stickUI(false);
-    },
-
-    _stickUI: function (on, bx, by, dx, dy) {
-      var s = this.el && this.el.stick;
-      if (!s || !s.base) return;
-      s.base.hidden = !on;
-      if (on) {
-        s.base.style.left = bx + 'px'; s.base.style.top = by + 'px';
-        if (s.knob) s.knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      }
+      (this._handlers || []).forEach(function (h) { h[0].removeEventListener(h[1], h[2]); });
+      this._handlers = null; this._key = null;
     },
 
     _showButtons: function () {
@@ -733,46 +824,83 @@
       if (b.poop) b.poop.hidden = false;
       if (b.butt) b.butt.hidden = sp !== 'butt';
       if (b.jump) b.jump.hidden = sp !== 'jump';
+      if (b.zoom) b.zoom.hidden = sp !== 'zoom';
       if (b.up) b.up.hidden = sp !== 'alt';
       if (b.down) b.down.hidden = sp !== 'alt';
+    },
+
+    _special: function () {
+      var sp = this.A.special;
+      if (sp === 'butt') this.headbutt(); else if (sp === 'jump') this.jump(); else if (sp === 'zoom') this.gallop();
     },
 
     /* ── actions ───────────────────────────────────────────────── */
 
     poop: function () {
       if (!this.running || this.paused || this.pooped > 0) return;
-      if (this.belly < 30) {
-        this._pop('not yet… eat more! 🍽️', '#ffd24c');
+      if (this.belly < 10) {
+        this._pop('🍽️ hungry!', '#ffd24c');
+        this._say('aw-hungry');
         try { global.RoarAudio.sfx('spellbad'); } catch (e) {}
         return;
       }
-      this.belly -= 30; this.pooped = 0.55;
-      var m = this._poopMesh();
-      var bx = this.pos.x - Math.sin(this.yaw) * 1.6 * this.A.size, bz = this.pos.z - Math.cos(this.yaw) * 1.6 * this.A.size;
-      var gy = groundY(bx, bz);
-      m.position.set(bx, this.A.fly ? this.y : gy, bz);
-      m.rotation.y = rand(0, TAU);
-      this.scene.add(m);
-      this.poops.push({ g: m, x: bx, z: bz, y: gy, r: 1.3, vy: this.A.fly ? 0 : null, kind: 'poop', fresh: 3 });
-      if (this.poops.length > 40) { var old = this.poops.shift(); this.scene.remove(old.g); }
-      this._wisps(bx, gy + 0.6, bz);
-      this._score(2); this._quest('poop');
+      this.belly = Math.max(0, this.belly - 25); this.pooped = 0.55;
+      var bx = this.pos.x - Math.sin(this.yaw) * 1.8 * this.A.size, bz = this.pos.z - Math.cos(this.yaw) * 1.8 * this.A.size;
+      this._dropPoop({ x: bx, z: bz }, 1, this.A.fly ? this.pos.y : null, this.kind === 'unicorn');
+      this._wisps(bx, groundY(bx, bz) + 0.6, bz);
+      this._score(2);
       this._pop('💩!', '#c98b4a');
       try { global.RoarAudio.sfx('puff'); global.RoarAudio.sfx('thud'); } catch (e) {}
-      try { global.Say.speak(pick(['Poop!', 'Plop!', 'Oops!', 'Phew!'])); } catch (e) {}
+      this._quest('poop');
       this._render();
+    },
+
+    // One poop, on the ground or falling to it. A unicorn's is a rainbow.
+    _dropPoop: function (sp, size, fromY, rainbow) {
+      var m = this._poopMesh(rainbow), gy = groundY(sp.x, sp.z);
+      m.position.set(sp.x, fromY == null ? gy : fromY, sp.z);
+      m.rotation.y = rand(0, TAU); m.scale.setScalar(size);
+      this.scene.add(m);
+      this.poops.push({ g: m, x: sp.x, z: sp.z, y: gy, r: 1.3, vy: fromY == null ? null : 0, kind: 'poop', fresh: 3 });
+      if (this.poops.length > 40) this.scene.remove(this.poops.shift().g);
+    },
+
+    /* A trick aims itself. Whatever it would work on that is roughly ahead —
+       and the thing the quest wants before anything else — she turns to face
+       as she sets off, because lining up a charge is not the fun part. */
+    _aim: function (list, far) {
+      var best = null, bestS = 1e9, q = this.quest && this.target;
+      for (var i = 0; i < list.length; i++) {
+        var o = list[i], dx = o.x - this.pos.x, dz = o.z - this.pos.z, d = Math.hypot(dx, dz);
+        var off = Math.abs(((Math.atan2(dx, dz) - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI);
+        if (d > far || off > 0.8) continue;
+        var s = d + off * 8 - (q && Math.hypot(q.x - o.x, q.z - o.z) < 1 ? 20 : 0);
+        if (s < bestS) { bestS = s; best = o; }
+      }
+      if (best) this.yaw = Math.atan2(best.x - this.pos.x, best.z - this.pos.z);
+      return best;
     },
 
     headbutt: function () {
       if (!this.running || this.paused || this.A.special !== 'butt' || this.butt > 0) return;
-      this.butt = 0.42; this.buttHit = false;
+      this._aim(this.trees.concat(this.rocks), 13);
+      this.butt = 0.45; this.buttHit = false;
       try { global.RoarAudio.sfx('whoosh'); } catch (e) {}
+    },
+
+    /* The unicorn's ZOOM: a gallop that turns into one long floating leap,
+       with a rainbow coming off the back of it. Flowers come up where it has
+       been, and anyone it brushes past goes rainbow too. */
+    gallop: function () {
+      if (!this.running || this.paused || this.A.special !== 'zoom' || this.zoom > 0) return;
+      this._aim(this.quest && this.quest.key === 'paint' ? this.critters.filter(function (c) { return !c.painted; }) : [], 20);
+      this.zoom = 1.35; this.bloomT = 0.1; this.vy = 8.5; this.buttHit = false;
+      try { global.RoarAudio.sfx('sparkle'); global.RoarAudio.sfx('whoosh'); } catch (e) {}
     },
 
     jump: function () {
       if (!this.running || this.paused || this.A.special !== 'jump' || this.y > 0.05) return;
       this.vy = 10.5; this.jumped = true;
-      this._quest('jump');
       try { global.RoarAudio.sfx('spawn'); } catch (e) {}
     },
 
@@ -791,43 +919,77 @@
       var A = this.A, i, o;
       this.time += dt;
 
-      // stick or keys → a direction relative to the camera
-      var sx = this.stick ? this.stick.x : 0, sy = this.stick ? this.stick.y : 0;
-      if (this.keys.f) sy -= 1; if (this.keys.b) sy += 1; if (this.keys.l) sx -= 1; if (this.keys.r) sx += 1;
-      var mag = Math.min(1, Math.hypot(sx, sy));
-      var cf = { x: Math.sin(this.camYaw), z: Math.cos(this.camYaw) }, cr = { x: Math.cos(this.camYaw), z: -Math.sin(this.camYaw) };
-      var mx = cf.x * -sy + cr.x * sx, mz = cf.z * -sy + cr.z * sx;
-      if (mag > 0.08) {
-        var want = Math.atan2(mx, mz);
-        this.yaw = angLerp(this.yaw, want, Math.min(1, A.turn * dt));
-      }
-      var speed = (mag > 0.08 ? mag : 0) * A.speed;
-      if (this.butt > 0) { speed = A.speed * 2.6; this.butt -= dt; }
+      /* Buttons into movement. Forward and back go the way she is facing, the
+         sideways ones step across without turning, and only the turn buttons
+         turn. Everything eases in and out, so a tap is a small nudge and a
+         press is not a jolt. */
+      var k = this.keys, pd = this.pad;
+      function dn(a) { return k[a] || pd[a] ? 1 : 0; }
+      var go = dn('f') - dn('b'), side = dn('r') - dn('l'), turn = dn('tl') - dn('tr');
+      var slow = this.inPond ? 0.6 : 1;
+      this.vf = lerp(this.vf, go * (go < 0 ? 0.6 : 1) * A.speed * slow, Math.min(1, (go ? 7 : 11) * dt));
+      this.vs = lerp(this.vs, side * 0.7 * A.speed * slow, Math.min(1, (side ? 8 : 11) * dt));
+      this.vt = lerp(this.vt, turn * 2.1, Math.min(1, (turn ? 7 : 14) * dt));
+      this.yaw += this.vt * dt;
+      var vf = this.vf, vs = this.vs;
+      if (this.butt > 0) { vf = A.speed * 2.6; vs = 0; this.butt -= dt; }
+      if (this.zoom > 0) { vf = A.speed * 1.9; vs *= 0.5; this.zoom -= dt; }
+      var speed = Math.hypot(vf, vs);
+      this.moving = speed > 0.6;
       this.walk += dt * (speed * 0.9 + (A.fly ? 6 : 0));
 
+      // her right hand is (-cos, sin): the camera looks up +z, so +x is LEFT
       var fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-      var nx = this.pos.x + fx * speed * dt, nz = this.pos.z + fz * speed * dt;
+      var nx = this.pos.x + (fx * vf - fz * vs) * dt, nz = this.pos.z + (fz * vf + fx * vs) * dt;
 
-      // hold inside the fence
+      // Hold inside the fence, and turn her along it if she keeps pushing, so
+      // the edge of the world is a corner to go round and not a dead end.
       var d0 = Math.hypot(nx, nz);
-      if (d0 > R - 2) { nx *= (R - 2) / d0; nz *= (R - 2) / d0; if (this.butt > 0 && !this.buttHit) { this.buttHit = true; this.shake = 0.3; try { global.RoarAudio.sfx('thud'); } catch (e) {} } }
+      if (d0 > R - 2) {
+        nx *= (R - 2) / d0; nz *= (R - 2) / d0;
+        if (vf > 2) {
+          var out = ((this.yaw - Math.atan2(nx, nz) + Math.PI) % TAU + TAU) % TAU - Math.PI;
+          if (Math.abs(out) < 1.9) this.yaw += (out < 0 ? -1 : 1) * 1.8 * dt;
+        }
+        if (this.butt > 0 && !this.buttHit) { this.buttHit = true; this.butt = 0.05; this.shake = 0.3; try { global.RoarAudio.sfx('thud'); } catch (e) {} }
+      }
 
       // the ground things you can't walk through (the fly skims over them)
       var low = !A.fly || this.y < 5;
+      if (this.ghost > 0) { this.ghost -= dt; low = false; }
       for (i = 0; i < this.obst.length && low; i++) {
         o = this.obst[i];
-        var dx = nx - o.x, dz = nz - o.z, dd = Math.hypot(dx, dz), need = o.r + 0.9 * A.size;
+        if (this.y > 1.6 && o.kind !== 'tree' && !A.fly) continue;            // over the top of it
+        var dx = nx - o.x, dz = nz - o.z, dd = Math.hypot(dx, dz), need = o.r + 0.8 * A.size;
         if (dd < need && dd > 0.001) {
           if (this.butt > 0 && !this.buttHit) this._butted(o);
+          else if (this.zoom > 0 && !this.buttHit && o.kind === 'tree') { this.buttHit = true; this._shakeTree(o.ref, 'apple'); }
+          else if (o.ref && o.ref.ball) this._kick(o.ref, 9);
           nx = o.x + dx / dd * need; nz = o.z + dz / dd * need;
+          // dead centre of a tree she would push at it for ever: slip round
+          if (vf > 1) {
+            var across = dx * fz - dz * fx, s = across < 0 ? -1 : 1;
+            nx += fz * s * vf * 0.45 * dt; nz -= fx * s * vf * 0.45 * dt;
+          }
         }
       }
       var db = Math.hypot(nx - BARN.x, nz - BARN.z);
-      if (db < BARN.r + 0.6 && (!A.fly || this.y < 9)) { nx = BARN.x + (nx - BARN.x) / db * (BARN.r + 0.6); nz = BARN.z + (nz - BARN.z) / db * (BARN.r + 0.6); if (this.butt > 0 && !this.buttHit) { this.buttHit = true; this.shake = 0.35; try { global.RoarAudio.sfx('thud'); } catch (e) {} } }
-      if (A.fly && db < BARN.r + 6) this._quest('barn');
-      var dp = Math.hypot(nx - POND.x, nz - POND.z);
-      if (!A.fly && dp < POND.r + 0.5) { nx = POND.x + (nx - POND.x) / dp * (POND.r + 0.5); nz = POND.z + (nz - POND.z) / dp * (POND.r + 0.5); }
-      if (A.fly && dp < POND.r) this._quest('pond');
+      if (db < BARN.r + 0.6 && (!A.fly || this.y < 9)) { nx = BARN.x + (nx - BARN.x) / db * (BARN.r + 0.6); nz = BARN.z + (nz - BARN.z) / db * (BARN.r + 0.6); if (this.butt > 0 && !this.buttHit) { this.buttHit = true; this.butt = 0.05; this.shake = 0.35; try { global.RoarAudio.sfx('thud'); } catch (e) {} } }
+      var dp = Math.hypot(nx - POND.x, nz - POND.z), wet = dp < POND.r - 0.5 && (A.fly || this.y < 0.5);
+      if (wet) {
+        this._quest('splash');
+        this.splashT -= dt;
+        if (!A.fly && (!this.inPond || (this.moving && this.splashT <= 0))) {
+          this.splashT = 0.22; this._puff(nx, -0.1, nz, 0x9fdcff, this.inPond ? 3 : 14);
+          if (!this.inPond) { this._pop('💦 SPLASH!', '#bfeaff'); try { global.RoarAudio.sfx('puff'); } catch (e) {} }
+        }
+      }
+      this.inPond = wet && !A.fly;
+      // Pushing and not getting anywhere — wedged between a tree and a bush, say.
+      // Half a second of that and whatever it is lets her through.
+      if (speed > 2 && d0 < R - 3 && Math.hypot(nx - this.pos.x, nz - this.pos.z) < speed * dt * 0.3) {
+        this.wedged += dt; if (this.wedged > 0.5) { this.wedged = 0; this.ghost = 0.8; }
+      } else this.wedged = 0;
       this.pos.x = nx; this.pos.z = nz;
 
       // height: the fly flies, the monkey jumps, everyone else stands on the ground
@@ -835,36 +997,110 @@
       if (A.fly) {
         if (this.held.up) this.hover += 9 * dt; if (this.held.down) this.hover -= 9 * dt;
         this.hover = clamp(this.hover, 0.9, 34);
-        this.y = lerp(this.y, this.hover, Math.min(1, 6 * dt));
+        this.y = lerp(this.y, this._glide(dt), Math.min(1, 5 * dt));
         if (this.y > 26) this._quest('high');
       } else {
-        this.vy -= 26 * dt; this.y += this.vy * dt;
+        this.vy -= (this.zoom > 0 ? 12 : 26) * dt; this.y += this.vy * dt;
         if (this.y <= 0) { if (this.vy < -6) { this.land = 0.25; this._dust(this.pos.x, gy, this.pos.z, 6); try { global.RoarAudio.sfx('step'); } catch (e) {} } this.y = 0; this.vy = 0; this.jumped = false; }
         // a monkey jumping under a tree knocks fruit down
-        if (this.jumped && this.vy > 0 && this.y > 2.0) {
+        // (well below the top of the jump: at a low frame rate the very top is
+        // stepped over, and asking for it meant some phones never got a banana)
+        if (this.jumped && this.y > 1.1) {
           for (i = 0; i < this.trees.length; i++) { var tr = this.trees[i]; if (Math.hypot(tr.x - this.pos.x, tr.z - this.pos.z) < 3.4 && tr.fruit > 0 && tr.shake <= 0) { this._shakeTree(tr, 'banana'); break; } }
         }
       }
       this.pos.y = gy + this.y;
+      if (this.zoom > 0) this._zooming(dt);
 
       if (this.chomp > 0) this.chomp -= dt;
       if (this.pooped > 0) this.pooped -= dt;
       if (this.land > 0) this.land -= dt;
       this.shake = Math.max(0, this.shake - dt * 1.4);
-      if (this.belly >= 100 && this.fullNag <= 0) { this.fullNag = 14; this._pop('so full… 💩 POOP!', '#c98b4a'); try { global.Say.speak('So full! Time to poop!'); } catch (e) {} }
+      if (this.belly >= 100 && this.fullNag <= 0) { this.fullNag = 14; this._pop('so full… 💩 POOP!', '#c98b4a'); }
       if (this.fullNag > 0) this.fullNag -= dt;
 
       this._eat();
       this._things(dt);
       this._critterStep(dt);
+      this._questStep(dt);
       this._camera(dt);
+    },
+
+    /* Where the fly wants to be. Its height is hers to set, but near something
+       worth having it drifts to the right height by itself: judging how far
+       above the ground a fly is, on a phone, is beyond most grown-ups. */
+    _glide: function (dt) {
+      if (this.held.up || this.held.down) return this.hover;
+      var i, o, d, gy = groundY(this.pos.x, this.pos.z);
+      for (i = 0; i < this.hoops.length; i++) {
+        o = this.hoops[i]; d = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+        if (d < 16) { this.hover = lerp(this.hover, o.y - gy, Math.min(1, 2.5 * dt)); return this.hover; }
+      }
+      // Something down on the ground to get to: come down for it, from however high.
+      o = this.quest; var t = this.target;
+      if (t && o && !this.stars.length && this.rest <= 0 && Math.hypot(t.x - this.pos.x, t.z - this.pos.z) < 22) this.hover = lerp(this.hover, Math.min(this.hover, 2.6), Math.min(1, 1.6 * dt));
+      if (this.hover > 9 && !this.stars.length) return this.hover;
+      for (i = 0; i < this.stars.length; i++) { o = this.stars[i]; if (Math.hypot(o.x - this.pos.x, o.z - this.pos.z) < 8) return o.y - gy; }
+      var lists = [this.poops, this.food];
+      for (var L = 0; L < 2; L++) for (i = 0; i < lists[L].length; i++) {
+        o = lists[L][i];
+        if (this.A.eats[o.kind] && !o.falling && Math.hypot(o.x - this.pos.x, o.z - this.pos.z) < 4.5) return 1;
+      }
+      return this.hover;
+    },
+
+    // Mid-gallop: ribbon out of the back, flowers up behind, friends painted.
+    _zooming: function (dt) {
+      var i, c;
+      this._ribbon();
+      this.bloomT -= dt;
+      if (this.bloomT <= 0) {
+        this.bloomT = 0.4;
+        var side = rand(-1.6, 1.6), x = this.pos.x - Math.sin(this.yaw) * 2.5 + Math.cos(this.yaw) * side, z = this.pos.z - Math.cos(this.yaw) * 2.5 - Math.sin(this.yaw) * side;
+        if (Math.hypot(x, z) < R - 4 && Math.hypot(x - POND.x, z - POND.z) > POND.r + 2 && this.food.length < 120) {
+          this._flower({ x: x, z: z }, 0.01);
+          this._quest('bloom');
+        }
+      }
+      for (i = 0; i < this.critters.length; i++) {
+        c = this.critters[i];
+        if (!c.painted && Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 3.6) this._paint(c);
+      }
+    },
+
+    _paint: function (c) {
+      var m = mats();
+      c.painted = true; c.vy = 7; c.spin = 1;
+      var n = 0;
+      c.g.traverse(function (o) { if (o.isMesh && o.userData.coat) o.material = m.rainbow[n++ % 6]; });
+      this._puff(c.x, c.g.position.y + 1.2, c.z, RAINBOW[(Math.random() * 6) | 0], 10);
+      this._pop('🌈 WOW!', '#ffd1f5');
+      this._score(2);
+      try { global.RoarAudio.sfx('sparkle'); } catch (e) {}
+      this._quest('paint');
+    },
+
+    // The ball goes where it is pushed — except on the quest, when any push at
+    // all sends it pondwards. Getting round behind a ball to aim it is a thing
+    // you can do at nine and not at five.
+    _kick: function (b, v) {
+      var x = Math.sin(this.yaw), z = Math.cos(this.yaw);
+      if (this.quest && this.quest.key === 'ball') {
+        var px = POND.x - b.x, pz = POND.z - b.z, pl = Math.hypot(px, pz) || 1;
+        x = x * 0.2 + px / pl * 0.8; z = z * 0.2 + pz / pl * 0.8;
+      }
+      if (Math.hypot(b.vx, b.vz) < v * 0.7) { try { global.RoarAudio.sfx('step'); } catch (e) {} }
+      b.vx = x * v; b.vz = z * v; b.spin = 6;
     },
 
     // Charging into something.
     _butted: function (o) {
-      this.buttHit = true;
+      this.buttHit = true; this.butt = Math.min(this.butt, 0.05);
       var fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-      if (o.kind === 'tree') {
+      if (o.ref && o.ref.ball) {
+        this._kick(o.ref, 24); this._pop('BOING! 🏐', '#ffd24c');
+        try { global.RoarAudio.sfx('grab'); } catch (e) {}
+      } else if (o.kind === 'tree') {
         this._shakeTree(o.ref, 'apple');
         this.shake = 0.35;
       } else if (o.kind === 'rock') {
@@ -884,29 +1120,23 @@
         var a = rand(0, TAU), sp = { x: t.x + Math.cos(a) * 2.2, z: t.z + Math.sin(a) * 2.2 };
         this._fruit(kind, sp, groundY(t.x, t.z) + t.h + 0.6);
         this._pop(kind === 'apple' ? '🍎 an apple!' : '🍌 a banana!', '#fff');
-        this._quest(kind);
+        this._quest('shake');
         this._score(2);
         t.regrow = 18;
       }
     },
 
     _eat: function () {
-      var A = this.A, i, f, reach = 1.7 * A.size + (A.fly ? 0.6 : 0.4);
-      for (i = this.food.length - 1; i >= 0; i--) {
-        f = this.food[i];
-        if (f.falling) continue;
-        if (!A.eats[f.kind]) continue;
-        if (Math.hypot(f.x - this.pos.x, f.z - this.pos.z) < reach + f.r * 0.4 && (!A.fly || Math.abs(this.pos.y - f.y) < 2.4)) {
-          this._munch(f, i, this.food);
-          if (f.kind !== 'grass' && f.kind !== 'flower') { /* fruit doesn't respawn on its own */ }
-          else this._respawnLater(f.kind);
-        }
-      }
-      if (A.eats.poop) {
-        for (i = this.poops.length - 1; i >= 0; i--) {
-          f = this.poops[i];
-          if (Math.hypot(f.x - this.pos.x, f.z - this.pos.z) < reach + 0.6 && Math.abs(this.pos.y - f.y) < 2.6) this._munch(f, i, this.poops);
-        }
+      var A = this.A, i, f, lists = [this.food, A.eats.poop ? this.poops : []];
+      // A generous mouth, and the last step comes to her: food within reach
+      // slides over, so nearly there counts as there.
+      for (var L = 0; L < 2; L++) for (i = lists[L].length - 1; i >= 0; i--) {
+        f = lists[L][i];
+        if (f.falling || !A.eats[f.kind]) continue;
+        var dx = this.pos.x - f.x, dz = this.pos.z - f.z, d = Math.hypot(dx, dz);
+        if (d > 3.4 || (A.fly && Math.abs(this.pos.y - f.y) > 3) || (!A.fly && this.y > 2.4)) continue;
+        if (d < 1.9) { this._munch(f, i, lists[L]); if (L === 0) this._respawnLater(f.kind); }
+        else { f.x += dx * 0.12; f.z += dz * 0.12; f.g.position.x = f.x; f.g.position.z = f.z; }
       }
     },
 
@@ -916,18 +1146,18 @@
       var gain = { grass: 10, flower: 14, apple: 18, banana: 18, poop: 20 }[f.kind] || 10;
       this.belly = Math.min(100, this.belly + gain);
       this.chomp = 0.45;
-      this._score(f.kind === 'poop' ? 3 : 1); this._quest(f.kind);
+      this._score(f.kind === 'poop' ? 3 : 1);
       this._puff(f.x, f.y + 0.4, f.z, f.kind === 'poop' ? 0x8a5a2b : f.kind === 'apple' ? 0xff6b6b : f.kind === 'banana' ? 0xffe066 : 0x9be36a, 8);
       this._pop(pick(['yum!', 'nom!', 'mmm!', 'tasty!', '+1']), '#9df08a');
       try { global.RoarAudio.sfx('nom'); } catch (e) {}
+      this._quest(f.kind === 'poop' ? 'yuck' : f.kind);
       this._render();
     },
 
     _respawnLater: function (kind) {
-      var self = this;
+      if (kind === 'banana' || this.food.length > 100) return;   // bananas come out of trees
       this._pending = this._pending || [];
-      this._pending.push({ kind: kind, t: rand(8, 16) });
-      void self;
+      this._pending.push({ kind: kind, t: rand(6, 12) });
     },
 
     // Everything in the world that moves or fades.
@@ -947,6 +1177,7 @@
           o.g.rotation.y += dt * 0.8;                                  // an idle spin says "pick me"
         } else {
           o.g.rotation.z = Math.sin(this.time * 1.8 + o.wob) * 0.08;   // grass and flowers sway
+          if (o.grow < 1) { o.grow = Math.min(1, o.grow + dt * 2.5); o.g.scale.setScalar(o.grow * (2 - o.grow)); }
         }
       }
       // fresh poop steams; the fly's poop falls to the ground
@@ -961,9 +1192,9 @@
         if (Math.abs(o.vx) + Math.abs(o.vz) > 0.05) {
           o.x += o.vx * dt; o.z += o.vz * dt;
           var d = Math.hypot(o.x, o.z); if (d > R - 2) { o.x *= (R - 2) / d; o.z *= (R - 2) / d; o.vx *= -0.4; o.vz *= -0.4; }
-          o.vx *= Math.pow(0.12, dt); o.vz *= Math.pow(0.12, dt);
+          var drag = Math.pow(o.ball ? 0.32 : 0.12, dt); o.vx *= drag; o.vz *= drag;
           o.mesh.rotation.x += o.spin * dt * (o.vz > 0 ? 1 : -1); o.mesh.rotation.z -= o.spin * dt * (o.vx > 0 ? 1 : -1);
-          o.mesh.position.set(o.x, groundY(o.x, o.z) + o.s * 0.45, o.z);
+          o.mesh.position.set(o.x, groundY(o.x, o.z) + o.s * (o.ball ? 1 : 0.45), o.z);
           // keep the collider with the rock
           for (var k = 0; k < this.obst.length; k++) if (this.obst[k].ref === o) { this.obst[k].x = o.x; this.obst[k].z = o.z; }
         }
@@ -978,14 +1209,14 @@
       // respawning grass and flowers
       if (this._pending) for (i = this._pending.length - 1; i >= 0; i--) {
         this._pending[i].t -= dt;
-        if (this._pending[i].t <= 0) { var pk = this._pending[i].kind; this._pending.splice(i, 1); if (pk === 'flower') this._flower(this._spot(6, 100)); else this._grassEat(this._spot(6, 100)); }
+        if (this._pending[i].t <= 0) { var pk = this._pending[i].kind; this._pending.splice(i, 1); if (pk === 'flower') this._flower(this._spot(6, 100)); else if (pk === 'apple') this._fruit('apple', this._spot(6, 90)); else this._grassEat(this._spot(6, 100)); }
       }
       // clouds drift
       for (i = 0; i < this.clouds.length; i++) { o = this.clouds[i]; o.g.position.x += o.v * dt; if (o.g.position.x > 190) o.g.position.x = -190; }
       // butterflies wander between flowers
       for (i = 0; i < this.flies.length; i++) {
         o = this.flies[i]; o.t -= dt;
-        if (o.t <= 0) { var f = pick(this.food.filter(function (q) { return q.kind === 'flower'; })) || this._spot(6, 80); o.tx = f.x + rand(-2, 2); o.tz = f.z + rand(-2, 2); o.t = rand(3, 7); }
+        if (o.t <= 0) { var f = pick(this.food) || this._spot(6, 80); o.tx = f.x + rand(-2, 2); o.tz = f.z + rand(-2, 2); o.t = rand(3, 7); }
         var ddx = o.tx - o.x, ddz = o.tz - o.z, dl = Math.hypot(ddx, ddz) || 1;
         o.x += ddx / dl * Math.min(dl, 2.2 * dt); o.z += ddz / dl * Math.min(dl, 2.2 * dt);
         var fl = Math.sin(this.time * 22 + o.ph);
@@ -1007,7 +1238,7 @@
         if (o.life <= 0) { this.scene.remove(o.m); this.bits.splice(i, 1); }
       }
       for (i = this.pops.length - 1; i >= 0; i--) {
-        o = this.pops[i]; o.t += dt; o.s.position.y += dt * 1.6; o.s.material.opacity = Math.max(0, 1 - o.t / 1.3);
+        o = this.pops[i]; o.t += dt; o.s.position.set(this.pos.x, this.pos.y + 3.2 * this.A.size + o.up + o.t * 1.6, this.pos.z); o.s.material.opacity = Math.max(0, 1 - o.t / 1.3);
         if (o.t > 1.3) { this.scene.remove(o.s); o.s.material.map.dispose(); o.s.material.dispose(); this.pops.splice(i, 1); }
       }
       void T;
@@ -1018,13 +1249,22 @@
       for (i = 0; i < this.critters.length; i++) {
         c = this.critters[i];
         var toP = Math.hypot(this.pos.x - c.x, this.pos.z - c.z);
-        // frightened by a charging goat, a jumping monkey, or anyone too close
-        var scary = (this.butt > 0 || this.jumped) ? 9 : 4.5;
-        if (toP < scary && c.flee <= 0) {
-          c.flee = 1.6;
+        /* A charge or a jump sends them leaping. Just walking up does not:
+           they stop, look at her and say hello, so they can be met. */
+        if (toP < 9 && (this.butt > 0 || this.jumped) && c.flee <= 0) {
+          c.flee = 1.6; c.vy = 7; c.spin = 1;
           c.tx = c.x + (c.x - this.pos.x) / (toP || 1) * 14; c.tz = c.z + (c.z - this.pos.z) / (toP || 1) * 14;
-          if (this.butt > 0 || this.jumped) { c.vy = 7; c.spin = 1; this._score(2); this._quest('scare'); this._pop(c.kind === 'sheep' ? 'BAAA! 🐑' : 'BAWK! 🐔', '#fff'); }
+          this._score(2); this._pop(c.kind === 'sheep' ? 'BAAA! 🐑' : 'BAWK! 🐔', '#fff');
           try { global.RoarAudio.sfx(c.kind === 'sheep' ? 'birdaww' : 'tick'); } catch (e) {}
+        }
+        var close = toP < 7 && c.flee <= 0 && (!this.A.fly || this.y < 7);
+        c.hi -= dt;
+        if (toP < 4.2 && close && c.hi <= 0 && this.zoom <= 0) {
+          c.hi = 7; c.vy = 5;
+          this._pop(c.kind === 'sheep' ? '💗 baa!' : '💗 cluck!', '#ffd1e6');
+          this._puff(c.x, c.g.position.y + 1.6, c.z, 0xff7ab0, 5);
+          try { global.RoarAudio.sfx(c.kind === 'sheep' ? 'birdaww' : 'tick'); } catch (e) {}
+          if (c.met !== this.serial) { c.met = this.serial; this._quest('hello'); }
         }
         if (c.flee > 0) c.flee -= dt;
         c.wait -= dt;
@@ -1033,7 +1273,8 @@
           if (c.wait <= 0 && dl < 0.8) { var sp = this._spot(10, 92); c.tx = sp.x; c.tz = sp.z; c.wait = rand(4, 9); }
           else if (dl < 0.8) c.wait = Math.min(c.wait, rand(1, 3));
         }
-        var sp2 = c.speed * (c.flee > 0 ? 2.6 : 1) * (dl < 0.8 ? 0 : 1);
+        var sp2 = close ? 0 : c.speed * (c.flee > 0 ? 2.6 : 1) * (dl < 0.8 ? 0 : 1);
+        if (close) c.yaw = angLerp(c.yaw, Math.atan2(this.pos.x - c.x, this.pos.z - c.z), Math.min(1, 5 * dt));
         if (sp2 > 0) {
           var want = Math.atan2(ddx, ddz); c.yaw = angLerp(c.yaw, want, Math.min(1, 4 * dt));
           var nx = c.x + Math.sin(c.yaw) * sp2 * dt, nz = c.z + Math.cos(c.yaw) * sp2 * dt;
@@ -1052,30 +1293,27 @@
         c.pooped -= dt;
         if (c.pooped <= 0) {
           c.pooped = rand(30, 70);
-          var m = this._poopMesh(); var gy = groundY(c.x, c.z);
-          m.position.set(c.x, gy, c.z); m.scale.setScalar(0.7); this.scene.add(m);
-          this.poops.push({ g: m, x: c.x, z: c.z, y: gy, r: 1.2, vy: null, kind: 'poop', fresh: 2 });
-          if (this.poops.length > 40) { var old = this.poops.shift(); this.scene.remove(old.g); }
+          this._dropPoop({ x: c.x, z: c.z }, 0.7);
         }
       }
     },
 
-    // The camera hangs behind you at a height, swings round to your back as you
-    // walk, and lets you drag it round to look. All smoothed, so it glides.
+    // The camera is bolted behind her, looking over her back at what is ahead.
+    // It eases, so turning feels like turning, but it never has ideas of its
+    // own about which way she ought to be facing.
     _camera: function (dt) {
       var A = this.A, T = global.THREE;
-      var moving = this.stick || this.keys.f || this.keys.b || this.keys.l || this.keys.r;
-      if (moving && !this.look) this.camYaw = angLerp(this.camYaw, this.yaw, Math.min(1, 2.2 * dt));
-      var dist = A.camDist, h = A.camH + this.camPitch * 9;
-      var tx = this.pos.x - Math.sin(this.camYaw) * dist * Math.cos(this.camPitch), tz = this.pos.z - Math.cos(this.camYaw) * dist * Math.cos(this.camPitch);
-      var ty = this.pos.y + h;
-      var gyc = groundY(tx, tz) + 1.2; if (ty < gyc) ty = gyc;              // never under the hill
-      if (!this.camPos) this.camPos = new T.Vector3(tx, ty, tz);
-      var k = Math.min(1, 6 * dt);
+      this.camYaw = angLerp(this.camYaw, this.yaw, Math.min(1, 9 * dt));
+      var sx = Math.sin(this.camYaw), sz = Math.cos(this.camYaw), far = A.camDist + (this.zoom > 0 ? 2.5 : 0);
+      var tx = this.pos.x - sx * far, tz = this.pos.z - sz * far;
+      var ty = Math.max(this.pos.y + A.camH, groundY(tx, tz) + 2);          // never under the hill
+      if (!this.camPos) { this.camPos = new T.Vector3(tx, ty, tz); this.camLook = this.pos.y; }
+      var k = Math.min(1, 9 * dt);
       this.camPos.x = lerp(this.camPos.x, tx, k); this.camPos.y = lerp(this.camPos.y, ty, k); this.camPos.z = lerp(this.camPos.z, tz, k);
+      this.camLook = lerp(this.camLook, this.pos.y, k);
       var sh = this.shake > 0 ? this.shake * 0.35 : 0;
       this.camera.position.set(this.camPos.x + rand(-sh, sh), this.camPos.y + rand(-sh, sh), this.camPos.z + rand(-sh, sh));
-      this.camera.lookAt(this.pos.x, this.pos.y + 1.6 * A.size, this.pos.z);
+      this.camera.lookAt(this.pos.x + sx * 5, this.camLook + 0.6, this.pos.z + sz * 5);
       // the sun (and its shadow box) tracks you so shadows stay crisp nearby
       this.sun.position.set(this.pos.x + 38, 62, this.pos.z + 24);
       this.sun.target.position.set(this.pos.x, this.pos.y, this.pos.z);
@@ -1093,18 +1331,29 @@
     _draw: function (dt) {
       if (!this.scene) return;
       var P = this.player, A = this.A, t = this.time, i;
-      var moving = (this.stick && Math.hypot(this.stick.x, this.stick.y) > 0.08) || this.keys.f || this.keys.b || this.keys.l || this.keys.r || this.butt > 0;
+      var moving = this.moving;
       var w = this.walk, amp = moving ? 0.6 : 0;
       P.g.position.set(this.pos.x, this.pos.y, this.pos.z);
       P.g.rotation.y = this.yaw;
       var squat = this.pooped > 0 ? Math.sin(Math.min(1, this.pooped / 0.55) * Math.PI) * 0.35 : 0;
       var lean = this.butt > 0 ? 0.35 : 0;
-      P.g.rotation.x = lean;
+      var roll = clamp(this.vs * 0.012 - this.vt * 0.05, -0.2, 0.2);     // leans into a side-step and a turn
+      P.g.rotation.x = lean; P.g.rotation.z = roll;
       if (this.kind === 'goat') {
         for (i = 0; i < 4; i++) P.legs[i].rotation.x = Math.sin(w * 2.2 + (i === 0 || i === 3 ? 0 : Math.PI)) * amp;
         P.body.position.y = 1.2 - squat + (moving ? Math.abs(Math.sin(w * 2.2)) * 0.08 : Math.sin(t * 2) * 0.02);
         P.head.rotation.x = (this.chomp > 0 ? 0.7 : 0) + (this.butt > 0 ? 0.9 : Math.sin(t * 1.3) * 0.05) + (moving ? Math.sin(w * 2.2) * 0.06 : 0);
         P.tail.rotation.z = Math.sin(t * 9) * 0.5;
+      } else if (this.kind === 'unicorn') {
+        var up = this.y > 0.3, zz = this.zoom > 0;
+        for (i = 0; i < 4; i++) P.legs[i].rotation.x = up ? (i < 2 ? -0.95 : 0.95) : Math.sin(w * 2 + (i === 0 || i === 3 ? 0 : Math.PI)) * amp * (zz ? 1.5 : 1);
+        P.body.position.y = 1.55 - squat + (moving ? Math.abs(Math.sin(w * 2)) * 0.09 : Math.sin(t * 2) * 0.02);
+        P.head.rotation.x = (this.chomp > 0 ? 0.75 : 0) + Math.sin(t * 1.2) * 0.05 + (moving ? Math.sin(w * 2) * 0.07 : 0);
+        P.g.rotation.x = up ? clamp(-this.vy * 0.035, -0.3, 0.3) : 0;
+        P.horn.scale.setScalar(zz ? 1.15 + Math.sin(t * 30) * 0.12 : 1);
+        for (i = 0; i < P.tailBits.length; i++) {
+          var u = i / 5; P.tailBits[i].position.set(Math.sin(t * 3 + u * 3) * 0.3 * u, 2.0 - u * u * (moving ? 0.5 : 1.2), -1.25 - u * (moving ? 1.1 : 0.55));
+        }
       } else if (this.kind === 'monkey') {
         var air = this.y > 0.05;
         for (i = 0; i < 2; i++) { P.legs[i].rotation.x = air ? -0.8 : Math.sin(w * 2.4 + i * Math.PI) * amp; P.arms[i].rotation.x = air ? -2.4 : Math.sin(w * 2.4 + i * Math.PI + Math.PI) * amp; }
@@ -1119,7 +1368,7 @@
       } else {
         for (i = 0; i < 2; i++) P.wings[i].g.rotation.z = P.wings[i].dir * (0.35 + Math.sin(t * 60) * 0.7);
         P.g.rotation.x = (this.held.up ? -0.3 : this.held.down ? 0.3 : 0) + (moving ? 0.25 : 0) + Math.sin(t * 2.5) * 0.05;
-        P.g.rotation.z = this.stick ? -this.stick.x * 0.4 : 0;
+        P.g.rotation.z = roll * 2;
         P.body.position.y = Math.sin(t * 6) * 0.06;
       }
       // water shimmer and grass wind: the cheapest things that make it feel alive
@@ -1166,8 +1415,10 @@
       s.scale.set(6 * this.A.size + 2, 1.5 * this.A.size + 0.5, 1);
       s.position.set(this.pos.x, this.pos.y + 3.2 * this.A.size, this.pos.z);
       this.scene.add(s);
-      this.pops.push({ s: s, t: 0 });
-      if (this.pops.length > 5) { var old = this.pops.shift(); this.scene.remove(old.s); }
+      // they ride along with her, and a second one goes above the first
+      var last = this.pops[this.pops.length - 1];
+      this.pops.push({ s: s, t: 0, up: last && last.t < 0.7 ? last.up + 1.5 : 0 });
+      if (this.pops.length > 5) { var old = this.pops.shift(); this.scene.remove(old.s); old.s.material.map.dispose(); old.s.material.dispose(); }
     },
 
     // A speckled green tile, repeated over the meadow, so the ground has grain
@@ -1204,38 +1455,369 @@
       this._render();
     },
 
-    // A little goal to aim at; a fanfare and a new one when it's done.
-    _quest: function (key) {
-      var list = QUESTS[this.kind];
-      if (key === 0) { this.qi = 0; this.qn = 0; this._render(); return; }
-      var q = list[this.qi % list.length];
-      if (q.key !== key) return;
-      this.qn++;
-      if (this.qn >= q.n) {
-        this.qdone++;
-        this._score(10);
-        this._pop('⭐ QUEST DONE! +10', '#ffd24c');
-        try { global.RoarAudio.sfx('win'); global.Confetti.start(['#ffd24c', '#9df08a', '#7ec6ff', '#ff7ab0']); } catch (e) {}
-        try { global.Say.speak('Well done!'); } catch (e) {}
-        this.qi++; this.qn = 0;
-      }
+    /* ── quests ────────────────────────────────────────────────── */
+
+    _say: function (key) { try { global.Say.line(key, LINES[key]); } catch (e) {} },
+
+    // She can ask to hear it again as often as she likes.
+    sayQuest: function () { if (this.running && this.quest && this.rest <= 0) this._say('aw-' + this.quest.id); },
+
+    _startQuest: function () {
+      var sets = QUESTS[this.kind], set = sets[this.set % sets.length];
+      if (this.step >= 3) this.step = 0;
+      this.quest = Q[set[this.step]];
+      this.qn = 0; this.serial++; this.rest = 0; this.target = null; this.guideT = 0;
+      this._props();
+      this._say('aw-' + this.quest.id);
       this._render();
     },
 
+    // Put out whatever the quest needs, somewhere she is already looking.
+    _props: function () {
+      var i, sp, self = this, key = this.quest.key;
+      this.stars.concat(this.hoops).forEach(function (o) { self.scene.remove(o.g); });
+      this.stars = []; this.hoops = [];
+      if (key === 'star') for (i = 0; i < 3; i++) {
+        sp = this._ahead(11 + i * 9, 0.5);
+        this._star(sp, groundY(sp.x, sp.z) + (this.kind === 'monkey' ? 4.1 : this.A.fly ? 4 + i * 2 : 1.7));
+      }
+      if (key === 'hoop') for (i = 0; i < 3; i++) {
+        sp = this._ahead(15 + i * 14, 0.35);
+        this._hoop(sp, groundY(sp.x, sp.z) + (this.A.fly ? 5 + i * 3 : 2.3));
+      }
+      if (key === 'chick') this._lostChick(this._ahead(20, 1.2));
+      if (key === 'ball') this._newBall();
+      if (key === 'paint') this.critters.forEach(function (c) { c.painted = false; });
+      // Something to eat within a few steps, rather than a trek to find the first.
+      var food = { flower: 'flower', apple: 'apple' }[key];
+      if (food) for (i = 0; i < 2; i++) { sp = this._ahead(10 + i * 9, 0.4); if (food === 'flower') this._flower(sp, 0.01); else this._fruit('apple', sp); }
+      if (key === 'yuck') for (i = 0; i < 2; i++) this._dropPoop(this._ahead(10 + i * 9, 0.4), 1);
+    },
+
+    // A clear spot about this far off, as near straight ahead as there is one.
+    _ahead: function (dist, spread) {
+      for (var k = 0; k < 60; k++) {
+        var a = this.yaw + rand(-1, 1) * (spread + k * 0.06), x = this.pos.x + Math.sin(a) * dist, z = this.pos.z + Math.cos(a) * dist, ok = Math.hypot(x, z) < R - 7;
+        if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 3 || Math.hypot(x - BARN.x, z - BARN.z) < BARN.r + 4) ok = false;
+        for (var i = 0; ok && i < this.obst.length; i++) if (Math.hypot(x - this.obst[i].x, z - this.obst[i].z) < this.obst[i].r + 2.6) ok = false;
+        if (ok) return { x: x, z: z };
+      }
+      return this._spot(6, 60);
+    },
+
+    _star: function (sp, y) {
+      var T = global.THREE, sh = new T.Shape(), i;
+      for (i = 0; i < 10; i++) {
+        var a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.42 : 0.95;
+        if (i) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      var geo = new T.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 1 });
+      geo.translate(0, 0, -0.125);
+      var g = new T.Mesh(geo, mats().gold);
+      g.position.set(sp.x, y, sp.z); this.scene.add(g);
+      this.stars.push({ g: g, x: sp.x, z: sp.z, y: y });
+    },
+
+    _hoop: function (sp, y) {
+      var T = global.THREE, m = mats(), g = new T.Group();
+      for (var i = 0; i < 4; i++) g.add(new T.Mesh(new T.TorusGeometry(2.9 + i * 0.24, 0.13, 6, 30), m.rainbow[[4, 3, 2, 0][i]]));
+      g.position.set(sp.x, y, sp.z);
+      g.rotation.y = Math.atan2(sp.x - this.pos.x, sp.z - this.pos.z);      // facing her
+      this.scene.add(g);
+      this.hoops.push({ g: g, x: sp.x, z: sp.z, y: y });
+    },
+
+    _lostChick: function (sp) {
+      var T = global.THREE, m = mats(), g = new T.Group();
+      if (this.chick) this.scene.remove(this.chick.g);
+      function ball(r, mat, x, y, z) { var o = new T.Mesh(new T.SphereGeometry(r, 10, 8), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; }
+      ball(0.5, m.banana, 0, 0.55, 0); ball(0.34, m.banana, 0, 1.15, 0.2);
+      ball(0.06, m.eye, -0.15, 1.22, 0.49); ball(0.06, m.eye, 0.15, 1.22, 0.49);
+      var beak = new T.Mesh(new T.ConeGeometry(0.1, 0.25, 6), m.orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.1, 0.6); g.add(beak);
+      this.scene.add(g);
+      this.chick = { g: g, x: sp.x, z: sp.z, yaw: 0, following: false, home: false, t: 0 };
+    },
+
+    // A big beach ball, near enough to the pond to be got into it.
+    _newBall: function () {
+      var T = global.THREE, m = mats(), a, x = 0, z = 0, b = this.ball, k, self = this;
+      var toward = Math.atan2(this.pos.x - POND.x, this.pos.z - POND.z);
+      for (k = 0; k < 40; k++) {
+        a = toward + rand(-0.4, 0.4) + rand(-1, 1) * k * 0.05; x = POND.x + Math.sin(a) * 27; z = POND.z + Math.cos(a) * 27;
+        if (Math.hypot(x, z) < R - 8 && !self.obst.some(function (o) { return Math.hypot(o.x - x, o.z - z) < o.r + 3; })) break;
+      }
+      if (!b) {
+        var g = new T.Group(), s = 1.25;
+        for (k = 0; k < 6; k++) { var w = new T.Mesh(new T.SphereGeometry(s, 6, 14, k * TAU / 6, TAU / 6), k % 2 ? m.white : m.rainbow[k]); w.castShadow = true; g.add(w); }
+        this.scene.add(g);
+        b = this.ball = { mesh: g, s: s, ball: true };
+        this.rocks.push(b);
+        this.obst.push({ r: s, kind: 'rock', ref: b });
+      }
+      b.x = x; b.z = z; b.vx = b.vz = b.spin = 0; b.sunk = 0; b.mesh.visible = true;
+      b.mesh.position.set(x, groundY(x, z) + b.s, z);
+      for (k = 0; k < this.obst.length; k++) if (this.obst[k].ref === b) { this.obst[k].x = x; this.obst[k].z = z; }
+    },
+
+    _questStep: function (dt) {
+      var i, o, d, p = this.pos;
+      // a breath between one quest and the next, to enjoy having done it
+      if (this.rest > 0) { this.rest -= dt; if (this.rest <= 0) this._startQuest(); }
+
+      for (i = this.stars.length - 1; i >= 0; i--) {
+        o = this.stars[i];
+        o.g.rotation.y += dt * 2.4; o.g.position.y = o.y + Math.sin(this.time * 3 + i) * 0.2;
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 2.7 && (this.kind !== 'monkey' || this.y > 0.7) && (!this.A.fly || Math.abs(p.y - o.y) < 3.2)) {
+          this.scene.remove(o.g); this.stars.splice(i, 1);
+          this._puff(o.x, o.y, o.z, 0xffd24c, 14); this._score(3); this._pop('⭐', '#ffd24c');
+          try { global.RoarAudio.sfx('gold'); } catch (e) {}
+          this._quest('star');
+        }
+      }
+      for (i = this.hoops.length - 1; i >= 0; i--) {
+        o = this.hoops[i];
+        o.g.scale.setScalar(1 + Math.sin(this.time * 4 + i) * 0.04);
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 2.6 && Math.abs(p.y + 1 - o.y) < 4) {
+          this.scene.remove(o.g); this.hoops.splice(i, 1);
+          for (d = 0; d < 6; d++) this._puff(o.x, o.y, o.z, RAINBOW[d], 4);
+          this._score(3); this._pop('🌈 WHEEE!', '#ffd1f5');
+          try { global.RoarAudio.sfx('sparkle'); } catch (e) {}
+          this._quest('hoop');
+        }
+      }
+      if (this.chick) this._chickStep(dt);
+      o = this.ball;
+      if (o && o.mesh.visible) {
+        if (!o.sunk && Math.hypot(o.x - POND.x, o.z - POND.z) < POND.r - 1) {
+          o.sunk = this.time; this._puff(o.x, 0, o.z, 0x9fdcff, 20); this._pop('💦 GOAL!', '#bfeaff'); this._score(5);
+          try { global.RoarAudio.sfx('puff'); global.RoarAudio.sfx('win'); } catch (e) {}
+          this._quest('ball');
+        }
+        if (o.sunk) { o.mesh.position.y = 0.4 + Math.sin(this.time * 2) * 0.12; o.vx *= 0.94; o.vz *= 0.94; }
+      }
+      this._ribbonStep(dt);
+      this._guide(dt);
+    },
+
+    // The chick stands and cheeps until she comes, then hops along behind.
+    _chickStep: function (dt) {
+      var c = this.chick, dx = this.pos.x - c.x, dz = this.pos.z - c.z, d = Math.hypot(dx, dz), hop = 0;
+      c.t += dt;
+      if (!c.following && !c.home && d < 4) { c.following = true; this._pop('🐥 cheep!', '#ffe14d'); try { global.RoarAudio.sfx('spawn'); } catch (e) {} }
+      if (c.following && Math.hypot(this.pos.x - BARN.x, this.pos.z - BARN.z) < BARN.r + 5) {
+        c.following = false; c.home = true;
+        this._puff(c.x, groundY(c.x, c.z) + 1, c.z, 0xffe14d, 14); this._score(5);
+        this._quest('chick');
+      }
+      if (c.following && d > 2.6) {
+        var v = Math.min(d * 2.2, 20) * dt; c.x += dx / d * v; c.z += dz / d * v; hop = 1;
+      }
+      if (d < 14) c.yaw = angLerp(c.yaw, Math.atan2(dx, dz), Math.min(1, 8 * dt));
+      c.g.position.set(c.x, groundY(c.x, c.z) + Math.abs(Math.sin(c.t * (hop ? 13 : 5))) * (hop ? 0.5 : 0.22), c.z);
+      c.g.rotation.y = c.yaw;
+    },
+
+    /* ── showing her where ─────────────────────────────────────── */
+
+    // The nearest thing that would move the quest on, or null when the answer
+    // is a button and not a place.
+    _find: function () {
+      var q = this.quest, self = this;
+      if (!q || this.rest > 0) return null;
+      function near(list, ok) {
+        var best = null, bd = 1e9;
+        for (var i = 0; i < list.length; i++) {
+          if (ok && !ok(list[i])) continue;
+          var d = Math.hypot(list[i].x - self.pos.x, list[i].z - self.pos.z);
+          if (d < bd) { bd = d; best = list[i]; }
+        }
+        return best;
+      }
+      function laden(t) { return t.fruit > 0; }
+      switch (q.key) {
+        case 'flower': return near(this.food, function (f) { return f.kind === 'flower'; });
+        case 'apple':  return near(this.food, function (f) { return f.kind === 'apple'; }) || near(this.trees, laden);
+        case 'banana': return near(this.food, function (f) { return f.kind === 'banana'; }) || near(this.trees, laden);
+        case 'shake':  return near(this.trees, laden);
+        case 'rock':   return near(this.rocks, function (r) { return !r.ball && Math.abs(r.vx) + Math.abs(r.vz) < 1; });
+        case 'star':   return near(this.stars);
+        case 'hoop':   return near(this.hoops);
+        case 'yuck':   return near(this.poops);
+        case 'hello':  return near(this.critters, function (c) { return c.met !== self.serial; });
+        case 'paint':  return near(this.critters, function (c) { return !c.painted; });
+        case 'splash': return POND;
+        case 'chick':  return this.chick && !this.chick.following ? this.chick : BARN;
+        case 'ball':   return this.ball;
+      }
+      return null;
+    },
+
+    _beacon: function () {
+      var T = global.THREE, g = new T.Group();
+      function glow(o) { return new T.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: o, depthWrite: false, side: T.DoubleSide, fog: false }); }
+      var beam = new T.Mesh(new T.CylinderGeometry(1.1, 1.1, 60, 18, 1, true), glow(0.2)); beam.position.y = 30;
+      var arrow = new T.Mesh(new T.ConeGeometry(0.9, 1.7, 4), new T.MeshBasicMaterial({ color: 0xffd21f, fog: false })); arrow.rotation.x = Math.PI;
+      g.add(beam, arrow); g.visible = false;
+      this.scene.add(g);
+      this.beam = { g: g, beam: beam, arrow: arrow };
+    },
+
+    _guide: function (dt) {
+      this.guideT -= dt;
+      if (this.guideT <= 0) { this.guideT = 0.25; this.target = this._find(); this._hints(); }
+      var t = this.target, b = this.beam;
+      b.g.visible = !!t;
+      if (!t) return;
+      var d = Math.hypot(t.x - this.pos.x, t.z - this.pos.z), tall = t.canopy ? 9 : t === BARN ? 13 : t.y != null && this.quest.key !== 'flower' && (this.stars.length || this.hoops.length) ? t.y - groundY(t.x, t.z) + 4 : 4;
+      b.g.position.set(t.x, groundY(t.x, t.z), t.z);
+      b.beam.material.opacity = 0.16 + Math.sin(this.time * 4) * 0.05;
+      b.beam.scale.x = b.beam.scale.z = t.r > 5 ? 3 : 1;
+      b.arrow.position.y = tall + Math.sin(this.time * 5) * 0.5; b.arrow.rotation.y = this.time * 2;
+      b.arrow.scale.setScalar(clamp(d / 18, 1, 3));                         // as big far off as it is close to
+    },
+
+    // Light up the button that would help: the turn that faces her towards it,
+    // or the trick, once she is somewhere the trick would work.
+    _hints: function () {
+      var t = this.target, q = this.quest, b = this.el.buttons || {}, want = null, turn = null, i;
+      if (q && this.rest <= 0) {
+        if (t) {
+          var dx = t.x - this.pos.x, dz = t.z - this.pos.z, d = Math.hypot(dx, dz);
+          var off = ((Math.atan2(dx, dz) - this.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
+          if (Math.abs(off) > 0.5 && d > 5) turn = off > 0 ? 'tl' : 'tr';
+          if (q.do && d < (q.do === 'jump' ? 4.5 : 13) && !turn) want = q.do;
+          if (q.key === 'banana' && t.kind === 'banana') want = null;
+          if (q.key === 'hoop' && this.A.fly && d < 26) { var up = t.y - this.pos.y; want = up > 2.5 ? 'up' : up < -2.5 ? 'down' : null; }
+        } else want = q.do || null;
+        if (q.key === 'bloom') want = 'zoom';
+      }
+      for (var k in b) if (b[k]) b[k].classList.toggle('is-ready', k === want);
+      var cells = this.el.pad ? this.el.pad.querySelectorAll('[data-mv]') : [];
+      for (i = 0; i < cells.length; i++) cells[i].classList.toggle('is-hint', cells[i].getAttribute('data-mv') === turn);
+      this.hint = want || turn;
+    },
+
+    /* ── the unicorn's rainbow ─────────────────────────────────── */
+
+    // Forty-eight strips, made once and used over and over. Six colours to a
+    // strip painted into the one mesh, so a whole rainbow is 48 things to draw
+    // and not 288.
+    _trail: function () {
+      this.ribbon = []; this.ribbonAt = 0;
+      if (this.kind !== 'unicorn') return;
+      var T = global.THREE, geo = new T.PlaneGeometry(2.1, 1.3, 6, 1).toNonIndexed(), col = [], i, c = new T.Color();
+      geo.rotateX(-Math.PI / 2);
+      for (i = 0; i < geo.attributes.position.count; i++) { c.set(RAINBOW[(i / 6) | 0]); col.push(c.r, c.g, c.b); }
+      geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      for (i = 0; i < 48; i++) {
+        var g = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false }));
+        g.visible = false; this.scene.add(g); this.ribbon.push({ g: g, life: 0 });
+      }
+    },
+    _ribbon: function () {
+      var r = this.ribbon[this.ribbonAt++ % this.ribbon.length]; if (!r) return;
+      r.life = 1; r.g.visible = true;
+      r.g.position.set(this.pos.x - Math.sin(this.yaw) * 2, this.pos.y + 1.3, this.pos.z - Math.cos(this.yaw) * 2);
+      r.g.rotation.set(clamp(-this.vy * 0.05, -0.5, 0.5), this.yaw, 0);
+    },
+    _ribbonStep: function (dt) {
+      for (var i = 0; i < this.ribbon.length; i++) {
+        var r = this.ribbon[i]; if (r.life <= 0) continue;
+        r.life -= dt * 0.9;
+        if (r.life <= 0) { r.g.visible = false; continue; }
+        r.g.scale.x = 0.4 + r.life * 0.6;
+        r.g.material.opacity = Math.min(1, r.life * 1.6);
+      }
+    },
+
+    /* ── hats ──────────────────────────────────────────────────── */
+
+    // Puts the latest prize on. Each animal says where its head and eyes are.
+    _wear: function () {
+      var won = parseInt(saved(HATKEY, '0'), 10) || 0, P = this.player;
+      if (P.hat) { P.head.remove(P.hat); P.hat.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); P.hat = null; }
+      if (won <= 0 || !P.head) return;
+      var T = global.THREE, m = mats(), id = HATS[(won - 1) % HATS.length].id, g = new T.Group(), i, a;
+      function add(geo, mat, x, y, z) { var o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; }
+      if (id === 'party') {
+        add(new T.ConeGeometry(0.34, 0.9, 14), m.rainbow[5], 0, 0.42, 0);
+        for (i = 0; i < 6; i++) { a = i * 2.4; add(new T.SphereGeometry(0.06, 6, 5), m.rainbow[2], Math.cos(a) * (0.29 - i * 0.04), 0.1 + i * 0.12, Math.sin(a) * (0.29 - i * 0.04)); }
+        add(new T.SphereGeometry(0.13, 8, 6), m.rainbow[2], 0, 0.9, 0);
+      } else if (id === 'shades') {
+        for (i = -1; i < 2; i += 2) { add(new T.SphereGeometry(0.2, 12, 8), m.eye, i * 0.23, 0, 0.02).scale.set(1, 0.8, 0.35); add(new T.BoxGeometry(0.04, 0.05, 0.6), m.eye, i * 0.44, 0.03, -0.28); }
+        add(new T.BoxGeometry(0.2, 0.05, 0.05), m.gold, 0, 0.05, 0.06);
+      } else if (id === 'flowers') {
+        add(new T.TorusGeometry(0.4, 0.06, 6, 20), m.leaf2, 0, 0.02, 0).rotation.x = Math.PI / 2;
+        for (i = 0; i < 9; i++) { a = i * TAU / 9; add(new T.SphereGeometry(0.13, 8, 6), m.rainbow[i % 6], Math.cos(a) * 0.4, 0.06, Math.sin(a) * 0.4); }
+      } else if (id === 'top') {
+        add(new T.CylinderGeometry(0.58, 0.58, 0.07, 20), m.black, 0, 0.02, 0); add(new T.CylinderGeometry(0.38, 0.34, 0.75, 18), m.black, 0, 0.42, 0);
+        add(new T.CylinderGeometry(0.365, 0.355, 0.14, 18), m.red, 0, 0.15, 0);
+      } else {
+        add(new T.CylinderGeometry(0.42, 0.38, 0.28, 16, 1, false), m.gold, 0, 0.12, 0);
+        for (i = 0; i < 7; i++) { a = i * TAU / 7; add(new T.ConeGeometry(0.11, 0.34, 4), m.gold, Math.cos(a) * 0.36, 0.4, Math.sin(a) * 0.36); add(new T.SphereGeometry(0.065, 6, 5), m.rainbow[i % 6], Math.cos(a) * 0.41, 0.14, Math.sin(a) * 0.41); }
+      }
+      var at = id === 'shades' ? this.A.eyes : this.A.hat;
+      g.position.set(at[0], at[1], at[2]); g.scale.setScalar(at[3]);
+      P.head.add(g); P.hat = g;
+    },
+
+    /* ── moving the quest on ───────────────────────────────────── */
+
+    _quest: function (key) {
+      var q = this.quest;
+      if (!q || this.rest > 0 || q.key !== key) return;
+      this.qn++; this.guideT = 0;
+      if (this.qn >= q.n) {
+        this.qdone++; this.step++;
+        this._score(10);
+        if (this.step >= 3) this._party();
+        else {
+          this.rest = 2.4;
+          this._pop('⭐ YOU DID IT!', '#ffd24c'); this._say('aw-done');
+          try { global.RoarAudio.sfx('win'); } catch (e) {}
+        }
+      } else try { global.RoarAudio.sfx('grab'); } catch (e) {}
+      this._render();
+    },
+
+    // Three quests: everybody jumps, and there is something new to wear.
+    _party: function () {
+      var self = this, won = (parseInt(saved(HATKEY, '0'), 10) || 0) + 1, hat = HATS[(won - 1) % HATS.length];
+      save(HATKEY, String(won));
+      this.rest = 5; this.set++;
+      this._wear();
+      this._pop(hat.icon + ' PARTY! ' + hat.icon, '#ffd24c');
+      this.critters.forEach(function (c) { c.vy = rand(6, 11); c.spin = 1; });
+      for (var i = 0; i < 6; i++) this._puff(this.pos.x, this.pos.y + 2.5, this.pos.z, RAINBOW[i], 6);
+      try { global.RoarAudio.sfx('spellwin'); } catch (e) {}
+      try { global.Say.line(['aw-party', 'aw-hat-' + hat.id], LINES['aw-party'] + ' ' + hat.say); } catch (e) {}
+      // Confetti falls until it is told to stop, so tell it.
+      this._partying = true;
+      try { global.Confetti.start(['#ffd24c', '#9df08a', '#7ec6ff', '#ff7ab0']); } catch (e) {}
+      clearTimeout(this._confT);
+      this._confT = setTimeout(function () { self._partying = false; try { global.Confetti.stop(); } catch (e) {} }, 4200);
+      this.partyHat = hat;
+      this.step = 3;                        // all three stars lit while it lasts
+    },
+
     _render: function () {
-      var e = this.el;
+      var e = this.el, q = this.quest, i, dots = '';
       if (e.score) e.score.textContent = this.score;
       if (e.best) e.best.textContent = '★ ' + this.best;
-      if (e.belly) e.belly.style.width = clamp(this.belly, 0, 100) + '%';
-      if (e.bellyWrap) e.bellyWrap.classList.toggle('is-full', this.belly >= 100);
-      if (e.quest) {
-        var list = QUESTS[this.kind], q = list[this.qi % list.length];
-        e.quest.textContent = q.text + ' · ' + this.qn + '/' + q.n;
+      if (e.quest && q) {
+        var party = this.rest > 0 && this.step >= 3, done = this.rest > 0;
+        e.quest.classList.toggle('is-done', done);
+        if (e.qIcon) e.qIcon.textContent = party ? this.partyHat.icon : q.icon;
+        if (e.qText) e.qText.textContent = party ? 'PARTY!' : done ? 'You did it!' : q.text;
+        for (i = 0; i < q.n; i++) dots += '<i class="' + (i < this.qn ? 'is-on' : '') + '"></i>';
+        if (e.qDots) e.qDots.innerHTML = party ? '' : dots;
+        if (e.qStars) for (i = 0; i < e.qStars.children.length; i++) e.qStars.children[i].classList.toggle('is-on', i < this.step);
       }
-      var b = this.el.buttons || {};
-      if (b.poop) b.poop.classList.toggle('is-ready', this.belly >= 30);
+      var b = (e.buttons || {}).poop;
+      if (b) b.style.setProperty('--full', clamp(this.belly, 0, 100) + '%');
     }
   };
+
 
   global.AnimalSim = AnimalSim;
 })(window);
