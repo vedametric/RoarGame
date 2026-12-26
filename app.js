@@ -79,7 +79,7 @@
     { id: 'cross', emoji: '✏️', name: 'CROSSWORD',   note: 'picture clues',       kind: 'mini' },
     { id: 'ws',    emoji: '🔤', name: 'WORD SEARCH', note: 'find the hidden words', kind: 'mini' },
     { id: 'slice', emoji: '🍉', name: 'SLICE IT!',   note: 'swipe the fruit',      kind: 'mini' },
-    { id: 'animal', emoji: '🐐', name: 'ANIMAL WORLD', note: 'roam · eat · poop',    kind: 'mini' },
+    { id: 'animal', emoji: '🐐', name: 'ANIMAL WORLD', note: 'now with a unicorn!',   kind: 'mini' },
     { id: 'make',  emoji: '🌱', name: 'MAKE IT GAME', note: 'make the weather',       kind: 'mini' },
     { id: 'bubble', emoji: '🫧', name: 'BUBBLE POP',  note: 'find it fast!',         kind: 'mini' },
     { id: 'goods', emoji: '🖌️', name: 'COLORING GOODS', note: 'the colouring app',     kind: 'mini' }
@@ -1784,10 +1784,10 @@
       canvas: $('animal-canvas'),
       animal: kind,
       els: { buttons: { poop: $$('#an-btns [data-act="poop"]'), butt: $$('#an-btns [data-act="butt"]'),
-                        jump: $$('#an-btns [data-act="jump"]'), up: $$('#an-btns [data-act="up"]'),
-                        down: $$('#an-btns [data-act="down"]') },
-             score: $('an-score'), best: $('an-best'), belly: $('an-belly'), bellyWrap: $('an-belly-wrap'),
-             quest: $('an-quest'), stick: { base: $('an-stick'), knob: $('an-stick-knob') } }
+                        jump: $$('#an-btns [data-act="jump"]'), zoom: $$('#an-btns [data-act="zoom"]'),
+                        up: $$('#an-btns [data-act="up"]'), down: $$('#an-btns [data-act="down"]') },
+             pad: $('an-pad'), score: $('an-score'), best: $('an-best'), quest: $('an-quest'),
+             qIcon: $('an-q-icon'), qText: $('an-q-text'), qDots: $('an-q-dots'), qStars: $('an-q-stars') }
     });
   }
 
@@ -1795,6 +1795,7 @@
     var b = e.target.closest ? e.target.closest('[data-animal]') : null;
     if (b) { RoarAudio.resume(); startAnimal(b.getAttribute('data-animal')); }
   });
+  on('an-quest', function () { AnimalSim.sayQuest(); });
   miniLeave('screen-animal', { emoji: '🐐', title: 'Stop roaming?', stay: 'KEEP PLAYING' });
 
   /* ── results ──────────────────────────────────────────────── */

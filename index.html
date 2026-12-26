@@ -574,11 +574,13 @@
     <h2 class="heading">Who do you want to be?</h2>
     <div class="an-picks" id="an-picks">
       <button class="an-pick" data-animal="goat" type="button">
-        <span class="an-pick-emoji">🐐</span><b>GOAT</b><i>eat &amp; headbutt</i></button>
+        <span class="an-pick-emoji">🐐</span><b>GOAT</b><i>eat &amp; bump things</i></button>
       <button class="an-pick" data-animal="fly" type="button">
         <span class="an-pick-emoji">🪰</span><b>FLY</b><i>fly &amp; eat poop</i></button>
       <button class="an-pick" data-animal="monkey" type="button">
         <span class="an-pick-emoji">🐵</span><b>MONKEY</b><i>jump for bananas</i></button>
+      <button class="an-pick an-pick--unicorn" data-animal="unicorn" type="button">
+        <span class="an-pick-emoji">🦄</span><b>UNICORN</b><i>zoom &amp; make rainbows</i></button>
     </div>
     <p class="mg-hint">a little world to explore 🌳</p>
   </section>
@@ -590,18 +592,31 @@
         <span class="an-hud-score">★ <b id="an-score">0</b></span>
         <span class="an-hud-best" id="an-best">★ 0</span>
       </div>
-      <div class="an-belly" id="an-belly-wrap" title="belly"><i id="an-belly"></i><span>belly</span></div>
-      <div class="an-quest" id="an-quest">🌸 eat flowers · 0/5</div>
+      <!-- The quest: a picture, how many so far, and three stars to a party.
+           Tapping it says it again. -->
+      <button class="an-quest" id="an-quest" type="button" aria-label="Say the quest again">
+        <span class="an-quest-icon" id="an-q-icon">🌸</span>
+        <span class="an-quest-body"><b id="an-q-text">Eat flowers</b><span class="an-dots" id="an-q-dots"></span></span>
+        <span class="an-stars" id="an-q-stars"><i>★</i><i>★</i><i>★</i></span>
+      </button>
     </div>
-    <div class="an-stick" id="an-stick" hidden><i id="an-stick-knob"></i></div>
+    <!-- One touch surface, not six buttons: see _padAt in game-animal.js. -->
+    <div class="an-pad" id="an-pad" role="group" aria-label="Move">
+      <span class="an-key an-key--turn" data-mv="tl" role="button" aria-label="Turn left">↺</span>
+      <span class="an-key an-key--go" data-mv="f" role="button" aria-label="Forward"><i></i></span>
+      <span class="an-key an-key--turn" data-mv="tr" role="button" aria-label="Turn right">↻</span>
+      <span class="an-key an-key--left" data-mv="l" role="button" aria-label="Step left"><i></i></span>
+      <span class="an-key an-key--back" data-mv="b" role="button" aria-label="Back"><i></i></span>
+      <span class="an-key an-key--right" data-mv="r" role="button" aria-label="Step right"><i></i></span>
+    </div>
     <div class="an-btns" id="an-btns">
       <button class="an-btn an-btn--poop" data-act="poop" type="button" hidden>💩<b>POOP</b></button>
-      <button class="an-btn an-btn--go" data-act="butt" type="button" hidden>💥<b>BUTT</b></button>
-      <button class="an-btn an-btn--go" data-act="jump" type="button" hidden>⤴<b>JUMP</b></button>
+      <button class="an-btn an-btn--go" data-act="butt" type="button" hidden>💥<b>BUMP</b></button>
+      <button class="an-btn an-btn--go" data-act="jump" type="button" hidden>🦘<b>JUMP</b></button>
+      <button class="an-btn an-btn--zoom" data-act="zoom" type="button" hidden>🌈<b>ZOOM</b></button>
       <button class="an-btn an-btn--go" data-act="up" type="button" hidden>🔼<b>UP</b></button>
       <button class="an-btn an-btn--go" data-act="down" type="button" hidden>🔽<b>DOWN</b></button>
     </div>
-    <p class="an-hint">left thumb to walk · drag right to look · buttons to play</p>
   </section>
 
   <!-- ═════════════════════ WORD SEARCH ═════════════════════ -->

@@ -396,12 +396,16 @@ keeps the best.
 
 ## 🐐 ANIMAL WORLD
 
-Also on the shelf. **Pick an animal — a goat, a fly or a monkey — and roam a
-real 3D meadow**, eating, pooping and generally messing about. There is no
-timer and nothing to lose. A thumb anywhere on the left of the screen walks you
-(relative to the camera, the way a phone game should); drag on the right to
-look around; the buttons on the right do the animal's tricks. Arrow keys or WASD
-work on a computer, with Space for the trick and E to poop.
+Also on the shelf. **Pick an animal — a goat, a fly, a monkey or a unicorn — and
+roam a real 3D meadow**, eating, pooping and generally messing about. There is
+no timer and nothing to lose.
+
+**Six buttons move you**: forward, back, a step to either side, and turn left or
+right. Only the turn buttons (or dragging the picture) turn the animal and the
+camera is fixed behind it, so up on the pad is always up the screen. The pad is
+one touch surface: a thumb can slide from button to button without lifting, and
+on the join between two it presses both. On a computer: up/down and left/right
+arrows walk and turn, A and D step sideways, Space is the trick, E poops.
 
 It's built on [Three.js](https://threejs.org) (a copy lives in `vendor/`, so
 the site still needs no build step and no CDN): real lighting with a sun that
@@ -413,17 +417,24 @@ and a fence round the edge, sheep and chickens wander about (and scatter when
 you charge them), and butterflies flit over the flowers. Every animal, tree
 and creature is built from primitives in code — no image assets.
 
-**Each animal plays differently.** The **🐐 goat** can **💥 HEADBUTT**: charge
-a tree and an apple shakes loose, charge a rock and it goes rolling, charge a
-sheep and it leaps bleating; it eats grass, flowers and apples. The **🐵
-monkey** can **⤴ JUMP** — a real jump with gravity — and a jump under a tree
-knocks a banana down; it eats bananas and apples. The **🪰 fly** flies **🔼 UP
-and 🔽 DOWN**, right up to the clouds, and, being a fly, eats the **💩 poop**
-everyone (sheep and chickens included) leaves behind. Everyone can **💩 POOP**
-once their belly is full enough. A belly bar fills as you eat and empties as
-you poop, and a little **quest** in the corner — "eat 5 flowers", "scare 3
-sheep", "fly over the pond" — gives you something to aim at, with a fanfare
-and confetti when it's done. The ★ counts everything you get up to.
+**Each animal plays differently.** The **🐐 goat** can **💥 BUMP**: charge a
+tree and an apple shakes loose, charge a rock and it goes rolling. The **🐵
+monkey** can **🦘 JUMP**, and a jump under a tree knocks a banana down. The **🪰
+fly** goes **🔼 UP and 🔽 DOWN**, right up to the clouds, and eats the **💩 poop**
+everyone else leaves behind. The **🦄 unicorn** can **🌈 ZOOM**: a gallop into a
+long floating leap with a rainbow streaming off the back, flowers coming up
+where it has been, and any sheep it brushes past turned rainbow. Its poop is a
+rainbow too. The poop button fills up as you eat.
+
+**Quests come in threes.** Each is a picture, a few words and up to three dots,
+and is read out loud in the chosen voice (tap it to hear it again): catch the
+stars, go through the hoops, say hello to the animals, push the ball into the
+pond, take the lost chick home to the barn. A beam of light stands over whatever
+it wants, and **the button that would help glows** — the turn that faces you
+towards it, or the trick once you are close enough — so it can be played without
+reading a word. Three quests is a party, and something new to wear: a party hat,
+sunglasses, a crown of flowers, a top hat, a golden crown. It stays on,
+whichever animal you are next time.
 
 ## 🌱 MAKE IT GAME — *a game by Sienna 🦄*
 
